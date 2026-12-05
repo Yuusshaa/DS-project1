@@ -84,9 +84,22 @@ int findRoot(const IntList& parent, int vertex) {
     return vertex;
 }
 
-bool selectedEdgesFormTree(const Graph& graph, const IntList& edges) {
+bool isAncestorInParentTree(const IntList& parent, int ancestor, int vertex) {
+    for (int steps = 0; steps <= parent.size() && vertex != NONE; ++steps) {
+        if (vertex == ancestor) {
+            return true;
+        }
+        if (vertex < 0 || vertex >= parent.size()) {
+            return false;
+        }
+        vertex = parent[vertex];
+    }
+    return false;
+}
+
+bool selectedEdgesFormForest(const Graph& graph, const IntList& edges, int components) {
     int n = graph.vertexCount();
-    if (n <= 0 || edges.size() != n - 1) {
+    if (components < 0 || components > n || edges.size() != n - components) {
         return false;
     }
     IntList parent;
@@ -94,6 +107,7 @@ bool selectedEdgesFormTree(const Graph& graph, const IntList& edges) {
     for (int v = 0; v < n; ++v) {
         parent[v] = v;
     }
+    int setsRemaining = n;
     for (int i = 0; i < edges.size(); ++i) {
         if (edges[i] < 0 || edges[i] >= graph.edgeCount()) {
             return false;
@@ -105,20 +119,16 @@ bool selectedEdgesFormTree(const Graph& graph, const IntList& edges) {
             return false;
         }
         parent[toRoot] = fromRoot;
+        --setsRemaining;
     }
-    int root = findRoot(parent, 0);
-    for (int v = 1; v < n; ++v) {
-        if (findRoot(parent, v) != root) {
-            return false;
-        }
-    }
-    return true;
+    return setsRemaining == components;
 }
 
-void searchMinimumTree(const Graph& graph, int nextEdge, int needed, IntList& chosen,
-                       int weight, bool& found, int& bestWeight) {
+void searchMinimumForest(const Graph& graph, int nextEdge, int needed, int components,
+                         IntList& chosen, int weight, bool& found, int& bestWeight) {
     if (needed == 0) {
-        if (selectedEdgesFormTree(graph, chosen) && (!found || weight < bestWeight)) {
+        if (selectedEdgesFormForest(graph, chosen, components) &&
+            (!found || weight < bestWeight)) {
             bestWeight = weight;
             found = true;
         }
@@ -127,8 +137,8 @@ void searchMinimumTree(const Graph& graph, int nextEdge, int needed, IntList& ch
     int lastStart = graph.edgeCount() - needed;
     for (int e = nextEdge; e <= lastStart; ++e) {
         chosen.push(e);
-        searchMinimumTree(graph, e + 1, needed - 1, chosen,
-                          weight + graph.edge(e).weight, found, bestWeight);
+        searchMinimumForest(graph, e + 1, needed - 1, components, chosen,
+                            weight + graph.edge(e).weight, found, bestWeight);
         chosen.pop();
     }
 }
@@ -136,6 +146,11 @@ void searchMinimumTree(const Graph& graph, int nextEdge, int needed, IntList& ch
 bool hasCycleCertificate(const Graph& graph, const IntList& cycle, bool directed) {
     if (!pathCycleShape(cycle, false)) {
         return false;
+    }
+    for (int i = 0; i < cycle.size(); ++i) {
+        if (!validVertexId(graph, cycle[i])) {
+            return false;
+        }
     }
     for (int i = 0; i + 1 < cycle.size(); ++i) {
         int weight = 0;
@@ -284,7 +299,13 @@ ValidationReport validateTraversal(const Graph& g, int source, const IntList& or
     bool orderRespectsParents = true;
     bool bfsLayersValid = true;
     for (int v = 0; v < n; ++v) {
-        if (reachable[v] == 0 || v == source) {
+        if (reachable[v] == 0) {
+            if (parent[v] != NONE || parentEdge[v] != NONE) {
+                parentsValid = false;
+            }
+            continue;
+        }
+        if (v == source) {
             continue;
         }
         int p = parent[v];
@@ -322,6 +343,17 @@ ValidationReport validateTraversal(const Graph& g, int source, const IntList& or
             }
         }
         report.add("BFS order follows nondecreasing shortest layers", bfsLayersValid);
+    } else if (g.isFullyUndirected()) {
+        bool dfsEdgesValid = true;
+        for (int e = 0; e < g.edgeCount(); ++e) {
+            const Edge& edge = g.edge(e);
+            if (reachable[edge.from] != 0 && reachable[edge.to] != 0 &&
+                !isAncestorInParentTree(parent, edge.from, edge.to) &&
+                !isAncestorInParentTree(parent, edge.to, edge.from)) {
+                dfsEdgesValid = false;
+            }
+        }
+        report.add("DFS non-tree edges join ancestor and descendant", dfsEdgesValid);
     }
     return report;
 }
@@ -536,10 +568,7 @@ ValidationReport validateMst(const Graph& g, const IntList& edges, int totalWeig
         return report;
     }
     int n = g.vertexCount();
-    report.add("graph is non-empty", n > 0);
-    if (n <= 0) {
-        return report;
-    }
+    int components = countComponentsExcluding(g, NONE, NONE);
     bool idsValid = true;
     IntList seen;
     seen.assign(g.edgeCount(), 0);
@@ -554,23 +583,24 @@ ValidationReport validateMst(const Graph& g, const IntList& edges, int totalWeig
         computedWeight += g.edge(edgeId).weight;
     }
     report.add("MST edges are valid and unique", idsValid);
-    report.add("MST has V-1 edges", edges.size() == n - 1);
+    report.add("forest has V-components edges", edges.size() == n - components);
     report.add("reported MST weight matches selected edges",
                idsValid && computedWeight == totalWeight);
 
-    bool tree = idsValid && selectedEdgesFormTree(g, edges);
-    report.add("MST edges form a connected acyclic tree", tree);
-    int components = countComponentsExcluding(g, NONE, NONE);
-    report.add("input graph is connected", components == 1);
-    if (components != 1) {
+    bool forest = idsValid && selectedEdgesFormForest(g, edges, components);
+    report.add("selected edges form a spanning forest", forest);
+    bool withinBruteForceBound = g.edgeCount() <= 16;
+    report.add("graph is within the 16-edge brute-force bound", withinBruteForceBound);
+    if (!withinBruteForceBound) {
         return report;
     }
 
     bool found = false;
     int bestWeight = 0;
     IntList chosen;
-    searchMinimumTree(g, 0, n - 1, chosen, 0, found, bestWeight);
-    report.add("MST weight is minimum by exhaustive edge subsets",
+    searchMinimumForest(g, 0, n - components, components, chosen, 0,
+                        found, bestWeight);
+    report.add("forest weight is minimum by exhaustive edge subsets",
                found && computedWeight == bestWeight,
                fmt("minimum %d, candidate %lld", bestWeight, computedWeight));
     return report;
@@ -785,7 +815,7 @@ ValidationReport validateFlow(const Graph& g, int s, int t, const IntList& flow,
     }
     bool cutSeparatesTerminals = cutFlagsValid && sourceSide[s] == 1 && sourceSide[t] == 0;
     report.add("reported cut separates source and sink", cutSeparatesTerminals);
-    int cutCapacity = 0;
+    long long cutCapacity = 0;
     if (cutFlagsValid) {
         for (int e = 0; e < g.edgeCount(); ++e) {
             const Edge& edge = g.edge(e);
@@ -796,7 +826,38 @@ ValidationReport validateFlow(const Graph& g, int s, int t, const IntList& flow,
     }
     report.add("maximum-flow value equals reported cut capacity",
                cutFlagsValid && cutSeparatesTerminals && cutCapacity == value,
-               fmt("flow %d, cut %d", value, cutCapacity));
+               fmt("flow %d, cut %lld", value, cutCapacity));
+
+    bool withinBruteForceBound = g.vertexCount() <= 12;
+    report.add("flow network is within the 12-vertex brute-force bound",
+               withinBruteForceBound);
+    bool minimumCutFound = false;
+    long long minimumCut = 0;
+    if (withinBruteForceBound && capacityValid) {
+        unsigned int subsetCount = 1u << g.vertexCount();
+        for (unsigned int mask = 0; mask < subsetCount; ++mask) {
+            if ((mask & (1u << s)) == 0 || (mask & (1u << t)) != 0) {
+                continue;
+            }
+            long long candidateCapacity = 0;
+            for (int e = 0; e < g.edgeCount(); ++e) {
+                const Edge& edge = g.edge(e);
+                bool fromInCut = (mask & (1u << edge.from)) != 0;
+                bool toInCut = (mask & (1u << edge.to)) != 0;
+                if (fromInCut && !toInCut) {
+                    candidateCapacity += edge.capacity;
+                }
+            }
+            if (!minimumCutFound || candidateCapacity < minimumCut) {
+                minimumCutFound = true;
+                minimumCut = candidateCapacity;
+            }
+        }
+    }
+    report.add("flow value equals brute-force minimum cut",
+               withinBruteForceBound && capacityValid && minimumCutFound &&
+               static_cast<long long>(value) == minimumCut,
+               fmt("flow %d, minimum cut %lld", value, minimumCut));
     return report;
 }
 

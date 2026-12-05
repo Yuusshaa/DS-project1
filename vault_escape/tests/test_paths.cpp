@@ -2,6 +2,23 @@
 
 #include "../src/core/algorithms.h"
 
+class PathTestRandom {
+public:
+    explicit PathTestRandom(unsigned int seed) : state_(seed) {}
+
+    unsigned int next() {
+        state_ = state_ * 1664525u + 1013904223u;
+        return state_;
+    }
+
+    int choose(int limit) {
+        return static_cast<int>(next() % static_cast<unsigned int>(limit));
+    }
+
+private:
+    unsigned int state_;
+};
+
 static Graph makeDijkstraGraph() {
     Graph graph;
     for (int i = 0; i < 6; ++i) {
@@ -55,6 +72,22 @@ static bool isDirectedClosedCycle(const Graph& graph, const IntList& cycle) {
         totalWeight += graph.edge(edgeId).weight;
     }
     return totalWeight < 0;
+}
+
+static Graph makeRandomNonnegativeDigraph(PathTestRandom& random) {
+    Graph graph;
+    int count = 2 + random.choose(6);
+    for (int v = 0; v < count; ++v) {
+        graph.addVertex(fmt("R%d", v), static_cast<float>(v), 0.0f);
+    }
+    for (int from = 0; from < count; ++from) {
+        for (int to = 0; to < count; ++to) {
+            if (from != to && random.choose(5) == 0) {
+                graph.addEdge(from, to, random.choose(10), 0, true);
+            }
+        }
+    }
+    return graph;
 }
 
 static void testDijkstra(TestKit& tests) {
@@ -160,9 +193,36 @@ static void testBellmanFord(TestKit& tests) {
                 isDirectedClosedCycle(cycleGraph, cycleResult.cycle));
 }
 
+static void testRandomShortestPaths(TestKit& tests) {
+    PathTestRandom random(0xC0FFEEu);
+    std::string result = "all 300 graphs matched";
+    for (int sample = 0; sample < 300; ++sample) {
+        Graph graph = makeRandomNonnegativeDigraph(random);
+        DijkstraResult dijkstra = runDijkstra(graph, 0);
+        BellmanFordResult bellman = runBellmanFord(graph, 0);
+        if (!dijkstra.ok || bellman.negativeCycle) {
+            result = fmt("sample %d: unexpected setup failure", sample);
+            break;
+        }
+        for (int v = 0; v < graph.vertexCount(); ++v) {
+            if (dijkstra.dist[v] != bellman.dist[v]) {
+                result = fmt("sample %d, vertex %d: Dijkstra=%d Bellman-Ford=%d",
+                             sample, v, dijkstra.dist[v], bellman.dist[v]);
+                break;
+            }
+        }
+        if (result != "all 300 graphs matched") {
+            break;
+        }
+    }
+    tests.checkEqStr("300 random nonnegative graphs: Dijkstra equals Bellman-Ford",
+                     "all 300 graphs matched", result);
+}
+
 int main(int argc, char** argv) {
     TestKit tests("paths", argc, argv);
     testDijkstra(tests);
     testBellmanFord(tests);
+    testRandomShortestPaths(tests);
     return tests.finish();
 }

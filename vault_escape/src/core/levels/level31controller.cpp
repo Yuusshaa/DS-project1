@@ -20,6 +20,10 @@ void Level31Controller::restart() {
 }
 
 void Level31Controller::clickVertex(int) {
+    if (!isPlaying()) {
+        return;
+    }
+    registerMistake("Select a street edge to make a Kruskal decision.");
 }
 
 void Level31Controller::clickEdge(int e) {
@@ -156,7 +160,9 @@ const Graph& Level31Controller::graph() const {
 }
 
 std::string Level31Controller::referenceAnswer() const {
-    return "Minimum tunnel cost: 13. Kruskal accepts edge ids [1, 2, 3, 6, 8].";
+    return fmt("Minimum tunnel cost: %d. Kruskal accepts edges %s.",
+               machine_.totalWeight(),
+               intListToString(machine_.acceptedEdges()).c_str());
 }
 
 ValidationReport Level31Controller::finalValidation() const {

@@ -16,7 +16,7 @@ public:
                     std::fprintf(stderr, "TestKit: --log requires a file path\n");
                     ++failed_;
                 } else {
-                    log_ = std::fopen(path, "w");
+                    log_ = std::fopen(path, "a");
                     if (log_ == 0) {
                         std::fprintf(stderr, "TestKit: cannot open log file: %s\n", path);
                         ++failed_;

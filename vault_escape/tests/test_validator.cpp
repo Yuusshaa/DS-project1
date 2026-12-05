@@ -1,6 +1,7 @@
 #include "testkit.h"
 
 #include "../src/core/algorithms.h"
+#include "../src/core/expected.h"
 #include "../src/core/validator.h"
 
 static Graph makeTraversalGraph() {
@@ -86,6 +87,53 @@ static void testTraversalAndComponents(TestKit& tests) {
     tests.check("Validator rejects a DFS parent without its tree edge",
                 !validateTraversal(graph, 0, dfs.order, dfs.parent,
                                    badDfsParentEdge, false).allPassed());
+
+    Graph siblingEdgeGraph;
+    for (int i = 0; i < 3; ++i) {
+        siblingEdgeGraph.addVertex(fmt("X%d", i), static_cast<float>(i), 0.0f);
+    }
+    siblingEdgeGraph.addEdge(0, 1);
+    siblingEdgeGraph.addEdge(0, 2);
+    siblingEdgeGraph.addEdge(1, 2);
+    IntList siblingOrder;
+    siblingOrder.push(0);
+    siblingOrder.push(1);
+    siblingOrder.push(2);
+    IntList siblingParent;
+    siblingParent.push(NONE);
+    siblingParent.push(0);
+    siblingParent.push(0);
+    IntList siblingParentEdge;
+    siblingParentEdge.push(NONE);
+    siblingParentEdge.push(0);
+    siblingParentEdge.push(1);
+    tests.check("Validator rejects a DFS tree with a cross edge between siblings",
+                !validateTraversal(siblingEdgeGraph, 0, siblingOrder,
+                                   siblingParent, siblingParentEdge, false).allPassed());
+
+    Graph directed;
+    directed.addVertex("A", 0.0f, 0.0f);
+    directed.addVertex("B", 1.0f, 0.0f);
+    directed.addVertex("C", 2.0f, 0.0f);
+    directed.addEdge(0, 1, 1, 0, true);
+    directed.addEdge(0, 2, 1, 0, true);
+    directed.addEdge(2, 1, 1, 0, true);
+    IntList directedOrder;
+    directedOrder.push(0);
+    directedOrder.push(1);
+    directedOrder.push(2);
+    IntList directedParent;
+    directedParent.push(NONE);
+    directedParent.push(0);
+    directedParent.push(1);
+    IntList directedParentEdge;
+    directedParentEdge.push(NONE);
+    directedParentEdge.push(0);
+    directedParentEdge.push(2);
+    tests.check("Validator rejects a parent edge with the wrong digraph direction",
+                !validateTraversal(directed, 0, directedOrder,
+                                   directedParent, directedParentEdge, false).allPassed());
+
     BfsResult componentsInput = runBfs(graph, 0);
     tests.check("Validator rejects wrong component partition",
                 !validateComponents(graph, IntList(), 0).allPassed());
@@ -166,6 +214,28 @@ static void testPathsAndMst(TestKit& tests) {
                 !validateMst(mstGraph, mst.edges, mst.totalWeight + 1).allPassed());
     tests.check("Validator compares Kruskal and Prim",
                 allPass(compareKruskalPrim(mstGraph)));
+
+    Graph disconnected;
+    for (int i = 0; i < 5; ++i) {
+        disconnected.addVertex(fmt("F%d", i), static_cast<float>(i), 0.0f);
+    }
+    disconnected.addEdge(0, 1, 1);
+    disconnected.addEdge(1, 2, 2);
+    disconnected.addEdge(0, 2, 10);
+    disconnected.addEdge(3, 4, 3);
+    MstResult forest = runKruskal(disconnected);
+    tests.check("Validator accepts minimum spanning forest",
+                allPass(validateMst(disconnected, forest.edges, forest.totalWeight)));
+    IntList nonminimumForest;
+    nonminimumForest.push(1);
+    nonminimumForest.push(2);
+    nonminimumForest.push(3);
+    tests.check("Validator rejects non-minimum spanning forest",
+                !validateMst(disconnected, nonminimumForest, 15).allPassed());
+    IntList incompleteForest = forest.edges;
+    incompleteForest.pop();
+    tests.check("Validator rejects incomplete spanning forest",
+                !validateMst(disconnected, incompleteForest, forest.totalWeight).allPassed());
 }
 
 static void testOrderCutsAndFlow(TestKit& tests) {
@@ -199,6 +269,12 @@ static void testOrderCutsAndFlow(TestKit& tests) {
     TopoResult impossible = runKahn(cyclic);
     tests.check("Validator accepts directed-cycle impossibility proof",
                 allPass(validateTopoImpossible(cyclic, impossible.cycle)));
+    IntList invalidCertificate;
+    invalidCertificate.push(0);
+    invalidCertificate.push(3);
+    invalidCertificate.push(0);
+    tests.check("Validator rejects out-of-range or nonexistent cycle edges",
+                !validateTopoImpossible(cyclic, invalidCertificate).allPassed());
 
     Graph bipartite;
     for (int i = 0; i < 4; ++i) {
@@ -226,6 +302,12 @@ static void testOrderCutsAndFlow(TestKit& tests) {
     BipartiteResult oddResult = checkBipartite(odd);
     tests.check("Validator accepts odd-cycle certificate",
                 allPass(validateOddCycle(odd, oddResult.oddCycle)));
+    IntList evenWalk;
+    evenWalk.push(0);
+    evenWalk.push(1);
+    evenWalk.push(0);
+    tests.check("Validator rejects even closed walk as an odd cycle",
+                !validateOddCycle(odd, evenWalk).allPassed());
 
     Graph cutGraph;
     cutGraph.addVertex("A", 0.0f, 0.0f);
@@ -242,6 +324,11 @@ static void testOrderCutsAndFlow(TestKit& tests) {
     tests.check("Validator rejects incomplete bridge set",
                 !validateBridgesArticulation(cutGraph, badBridges,
                                              cuts.articulation).allPassed());
+    IntList fakeBridges = cuts.bridges;
+    fakeBridges.push(2);
+    tests.check("Validator rejects a fake bridge id",
+                !validateBridgesArticulation(cutGraph, fakeBridges,
+                                             cuts.articulation).allPassed());
 
     Graph flowGraph = makeFlowGraph();
     FlowResult flow = runEdmondsKarp(flowGraph, 0, 3);
@@ -250,8 +337,8 @@ static void testOrderCutsAndFlow(TestKit& tests) {
                 allPass(validateFlow(flowGraph, 0, 3, flow.flow,
                                      flow.value, flow.sourceSide)));
     IntList badFlow = flow.flow;
-    badFlow[0] = flowGraph.edge(0).capacity + 1;
-    tests.check("Validator rejects capacity-violating flow",
+    ++badFlow[0];
+    tests.check("Validator rejects a flow increased beyond capacity",
                 !validateFlow(flowGraph, 0, 3, badFlow,
                               flow.value, flow.sourceSide).allPassed());
     IntList badConservation = flow.flow;
@@ -266,6 +353,61 @@ static void testOrderCutsAndFlow(TestKit& tests) {
     tests.check("Validator rejects incorrect min-cut partition",
                 !validateFlow(flowGraph, 0, 3, flow.flow,
                               flow.value, badSourceSide).allPassed());
+}
+
+static void testExpectedValues(TestKit& tests) {
+    int value = -9;
+    tests.check("Expected lookup finds route cost", expectedInt("2.1.cost", value));
+    tests.checkEqInt("Expected route cost uses campaign data", 15, value);
+    tests.check("Expected lookup finds the negative-cycle answer",
+                expectedInt("2.2.round2.negcycle", value));
+    tests.checkEqInt("Expected negative-cycle answer", 1, value);
+    tests.check("Expected lookup finds level 3.1 MST", expectedInt("3.1.mst", value));
+    tests.checkEqInt("Expected level 3.1 MST weight", 42, value);
+    tests.check("Expected lookup finds level 3.2 MST", expectedInt("3.2.mst", value));
+    tests.checkEqInt("Expected level 3.2 MST weight", 37, value);
+    tests.check("Expected lookup finds the blocked-task count",
+                expectedInt("4.1.round2.stuck", value));
+    tests.checkEqInt("Expected blocked-task count", 5, value);
+    tests.check("Expected lookup finds the first bipartite answer",
+                expectedInt("4.2.round1.bipartite", value));
+    tests.checkEqInt("Expected first bipartite answer", 1, value);
+    tests.check("Expected lookup finds the second bipartite answer",
+                expectedInt("4.2.round2.bipartite", value));
+    tests.checkEqInt("Expected second bipartite answer", 0, value);
+    tests.check("Expected lookup finds max flow", expectedInt("5.2.maxflow", value));
+    tests.checkEqInt("Expected max-flow value", 14, value);
+    tests.check("Unknown integer expectation is rejected",
+                !expectedInt("unknown", value));
+    tests.checkEqInt("Unknown integer lookup preserves output", 14, value);
+
+    IntList values;
+    tests.check("Expected lookup finds optimal route", expectedList("2.1.path", values));
+    tests.checkEqStr("Expected route vertices match DATA", "[0, 1, 3, 5, 6]",
+                     intListToString(values));
+    tests.check("Expected lookup finds level 2.2 distances",
+                expectedList("2.2.round1.dist", values));
+    tests.checkEqStr("Expected distances match DATA",
+                     "[0, 3, 1, 2, 0, -1, 1000000000, 1000000000]",
+                     intListToString(values));
+    tests.check("Expected lookup finds level 3.1 MST edges",
+                expectedList("3.1.edges", values));
+    tests.checkEqStr("Expected level 3.1 edge ids match DATA",
+                     "[0, 2, 4, 8, 9, 11]", intListToString(values));
+    tests.check("Expected lookup finds level 3.2 MST edges",
+                expectedList("3.2.edges", values));
+    tests.checkEqStr("Expected level 3.2 edge ids match DATA",
+                     "[0, 2, 3, 5, 6, 8]", intListToString(values));
+    tests.check("Expected lookup finds level 5.1 bridges",
+                expectedList("5.1.bridges", values));
+    tests.checkEqStr("Expected bridge ids match DATA", "[3, 4, 8]",
+                     intListToString(values));
+    tests.check("Expected lookup finds level 5.1 articulation points",
+                expectedList("5.1.articulation", values));
+    tests.checkEqStr("Expected articulation ids match DATA", "[2, 3, 4, 6]",
+                     intListToString(values));
+    tests.check("Unknown list expectation is rejected", !expectedList("unknown", values));
+    tests.check("Unknown list lookup clears output", values.empty());
 }
 
 static void testReport(TestKit& tests) {
@@ -287,6 +429,7 @@ int main(int argc, char** argv) {
     testTraversalAndComponents(tests);
     testPathsAndMst(tests);
     testOrderCutsAndFlow(tests);
+    testExpectedValues(tests);
     testReport(tests);
     return tests.finish();
 }
