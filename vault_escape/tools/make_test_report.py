@@ -82,22 +82,28 @@ def build_report(records, log_paths, notes):
             "",
             "**Total:** {} passed, {} failed.".format(passed, failed),
             "",
-            "## Test Cases",
-            "",
-            "| Suite | Status | Test | Expected | Actual |",
-            "| --- | --- | --- | --- | --- |",
         ]
     )
-    for suite, status, name, expected, actual in records:
-        lines.append(
-            "| {} | {} | {} | {} | {} |".format(
-                markdown_cell(suite),
-                status,
-                markdown_cell(name),
-                markdown_cell(expected),
-                markdown_cell(actual),
-            )
+    for suite in sorted(counts):
+        lines.extend(
+            [
+                "",
+                "## {}".format(markdown_cell(suite)),
+                "",
+                "| Test | Expected | Actual | Result |",
+                "| --- | --- | --- | --- |",
+            ]
         )
+        for record_suite, status, name, expected, actual in records:
+            if record_suite == suite:
+                lines.append(
+                    "| {} | {} | {} | {} |".format(
+                        markdown_cell(name),
+                        markdown_cell(expected),
+                        markdown_cell(actual),
+                        status,
+                    )
+                )
     if notes:
         lines.extend(["", "## Notes", ""])
         for note in notes:

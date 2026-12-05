@@ -18,6 +18,10 @@ void Level32Controller::restart() {
 }
 
 void Level32Controller::clickVertex(int) {
+    if (!isPlaying()) {
+        return;
+    }
+    registerMistake("Select a crossing street edge to grow the tree.");
 }
 
 void Level32Controller::clickEdge(int e) {
@@ -33,6 +37,10 @@ void Level32Controller::clickEdge(int e) {
 }
 
 void Level32Controller::pressAction(int) {
+    if (!isPlaying()) {
+        return;
+    }
+    registerMistake("Choose a minimum-weight crossing street.");
 }
 
 bool Level32Controller::autoStep(bool) {
@@ -108,7 +116,8 @@ const Graph& Level32Controller::graph() const {
 }
 
 std::string Level32Controller::referenceAnswer() const {
-    return "Minimum cable cost: 13.";
+    return fmt("Minimum cable cost: %d. Prim accepts edges %s.",
+               machine_.totalWeight(), intListToString(machine_.treeEdges()).c_str());
 }
 
 ValidationReport Level32Controller::finalValidation() const {

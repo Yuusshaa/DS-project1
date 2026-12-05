@@ -106,9 +106,45 @@ static void testWrapperAndInvalidPaths(TestKit& tests) {
     tests.checkEqInt("No-path network cut is zero", 0, zero.cutCapacity);
 }
 
+static void testResidualTieBreak(TestKit& tests) {
+    Graph graph;
+    graph.addVertex("S", 0.0f, 0.0f);
+    graph.addVertex("V", 1.0f, 0.0f);
+    graph.addVertex("U", 2.0f, 0.0f);
+    graph.addVertex("T", 3.0f, 0.0f);
+    graph.addEdge(2, 1, 1, 1, true);
+    graph.addEdge(1, 2, 1, 1, true);
+    graph.addEdge(0, 2, 1, 1, true);
+    graph.addEdge(1, 3, 1, 1, true);
+    graph.addEdge(0, 1, 1, 1, true);
+    graph.addEdge(2, 3, 1, 1, true);
+
+    EdmondsKarpMachine machine;
+    machine.init(graph, 0, 3);
+    IntList firstPath;
+    firstPath.push(0);
+    firstPath.push(2);
+    firstPath.push(1);
+    firstPath.push(3);
+    tests.check("Residual tie-break setup path augments", machine.augment(firstPath));
+
+    IntList secondPath;
+    secondPath.push(0);
+    secondPath.push(1);
+    secondPath.push(2);
+    secondPath.push(3);
+    tests.check("Residual tie-break path augments", machine.augment(secondPath));
+    tests.checkEqInt("Residual tie-break prefers lower edge id before direction",
+                     0, machine.flow(0));
+    tests.checkEqInt("Residual tie-break leaves higher edge id unused",
+                     0, machine.flow(1));
+    tests.checkEqInt("Residual tie-break preserves maximum flow", 2, machine.flowValue());
+}
+
 int main(int argc, char** argv) {
     TestKit tests("flow", argc, argv);
     testResidualAugmentation(tests);
     testWrapperAndInvalidPaths(tests);
+    testResidualTieBreak(tests);
     return tests.finish();
 }

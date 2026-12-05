@@ -23,6 +23,7 @@ public:
     virtual std::string referenceAnswer() const = 0;
     virtual ValidationReport finalValidation() const = 0;
 
+    void beginRun();
     void step();
     void run();
     int levelIndex() const;
@@ -44,6 +45,7 @@ protected:
     ScoreManager score_;
     int state_;
     int levelIndex_;
+    bool optimal_;
     std::string message_;
     TraceLog log_;
 };

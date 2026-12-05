@@ -1,6 +1,5 @@
 #include "level21controller.h"
 
-#include "../expected.h"
 #include "level_scene_utils.h"
 
 Level21Controller::Level21Controller() : LevelController(2) {
@@ -16,7 +15,7 @@ void Level21Controller::restart() {
     routeCost_ = 0;
     state_ = STATE_PLAYING;
     message_ = "Settle the district with the smallest tentative distance.";
-    score_.configure(25, 2, true, 15);
+    score_.configure(ScoreManager::routeHeatCapacity(15), 2, true, 15);
     score_.reset();
     log_.clear();
     log_.add(machine_.lastAction());
@@ -39,9 +38,17 @@ void Level21Controller::clickVertex(int v) {
 }
 
 void Level21Controller::clickEdge(int) {
+    if (!isPlaying()) {
+        return;
+    }
+    registerMistake("Walk between connected districts by clicking vertices.");
 }
 
 void Level21Controller::pressAction(int) {
+    if (!isPlaying()) {
+        return;
+    }
+    registerMistake("Choose a district or continue walking the route.");
 }
 
 bool Level21Controller::autoStep(bool assisted) {
@@ -82,10 +89,10 @@ bool Level21Controller::moveTo(int vertex, bool assisted) {
     registerCorrect(fmt("Travel to %s (cost %d).",
                         graph_.vertex(vertex).label.c_str(), edge.weight));
     if (score_.exhausted()) {
-        failLevel("Heat capacity exhausted before reaching Airfield.");
+        failLevel("Heat capacity exhausted before reaching Air.");
         return true;
     }
-    if (vertex == 4) {
+    if (vertex == 6) {
         finishRoute();
     }
     return true;
@@ -93,11 +100,11 @@ bool Level21Controller::moveTo(int vertex, bool assisted) {
 
 int Level21Controller::automaticNextVertex() const {
     DijkstraResult fromCurrent = runDijkstra(graph_, currentVertex_);
-    if (!fromCurrent.ok || fromCurrent.dist[4] == INF_DIST) {
+    if (!fromCurrent.ok || fromCurrent.dist[6] == INF_DIST) {
         return NONE;
     }
     IntList reversePath;
-    int vertex = 4;
+    int vertex = 6;
     while (vertex != currentVertex_) {
         reversePath.push(vertex);
         vertex = fromCurrent.parent[vertex];
@@ -114,7 +121,7 @@ void Level21Controller::finishSelectionStage() {
         currentVertex_ = 0;
         route_.clear();
         route_.push(currentVertex_);
-        registerCorrect("All districts are settled. Walk from Vault to Airfield.");
+        registerCorrect("All districts are settled. Walk from Vault to Air.");
     }
 }
 
@@ -136,10 +143,10 @@ ValidationReport Level21Controller::validateShortestPaths() const {
 void Level21Controller::buildScene(Scene& out) const {
     out = Scene();
     out.title = "Level 2.1 - Fastest Escape";
-    out.stageText = stage_ == 0 ? "Stage 1/2 - Dijkstra" : "Stage 2/2 - Route to Airfield";
+    out.stageText = stage_ == 0     ? "Stage 1/2 - Dijkstra" : "Stage 2/2 - Route to Air";
     out.prompt = stage_ == 0
         ? "Choose an unsettled district with the minimum tentative distance."
-        : "Walk from Vault to Airfield along connected streets.";
+        : "Walk from Vault to Air along connected streets.";
 
     out.vertices.assign(graph_.vertexCount(), VertexView{ST_NEUTRAL, "", -1});
     for (int v = 0; v < graph_.vertexCount(); ++v) {
@@ -206,9 +213,9 @@ const Graph& Level21Controller::graph() const {
 }
 
 std::string Level21Controller::referenceAnswer() const {
-    IntList path;
-    expectedList("2.1.path", path);
-    return fmt("Optimal route: %s (cost 15).", routeLabels(graph_, path).c_str());
+    IntList path = machine_.pathTo(6);
+    return fmt("Optimal route: %s (cost %d).", routeLabels(graph_, path).c_str(),
+               machine_.dist(6));
 }
 
 ValidationReport Level21Controller::finalValidation() const {

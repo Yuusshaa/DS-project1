@@ -113,6 +113,7 @@ parent=[-1, 0, 3, 1, 3, -1]
 [PASS] traversal begins at source
 [PASS] parent links are real traversal edges
 [PASS] parents appear before children
+[PASS] DFS non-tree edges join ancestor and descendant
 ```
 
 ## Connected components
@@ -199,47 +200,50 @@ vertices=[0, 1, 2, 0]
 
 ```text
 Input: source=Vault (vertex 0)
-Vertices (6):
+Vertices (7):
   0: Vault
   1: Bank
   2: Metro
-  3: Docks
-  4: Airfield
-  5: Mall
+  3: Park
+  4: Mall
+  5: Docks
+  6: Air
 Edges (10):
-  0: Vault -- Bank, weight=9, capacity=0
+  0: Vault -- Bank, weight=5, capacity=0
   1: Vault -- Metro, weight=4, capacity=0
-  2: Metro -- Bank, weight=3, capacity=0
-  3: Bank -- Docks, weight=6, capacity=0
-  4: Metro -- Docks, weight=9, capacity=0
-  5: Docks -- Airfield, weight=5, capacity=0
-  6: Bank -- Mall, weight=2, capacity=0
-  7: Mall -- Airfield, weight=6, capacity=0
-  8: Metro -- Mall, weight=8, capacity=0
-  9: Vault -- Docks, weight=15, capacity=0
+  2: Metro -- Bank, weight=2, capacity=0
+  3: Bank -- Park, weight=1, capacity=0
+  4: Metro -- Park, weight=4, capacity=0
+  5: Bank -- Mall, weight=4, capacity=0
+  6: Park -- Mall, weight=2, capacity=0
+  7: Park -- Docks, weight=6, capacity=0
+  8: Mall -- Air, weight=9, capacity=0
+  9: Docks -- Air, weight=3, capacity=0
 ```
 
 STEP 0: Start Dijkstra at Vault
-STATE 0: dist=[0, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000] settled=[0, 0, 0, 0, 0, 0] order=[] heap=[(0,0,0)]
-STEP 1: Settle Vault at distance 0; relaxed edges [0, 1, 9]
-STATE 1: dist=[0, 9, 4, 15, 1000000000, 1000000000] settled=[1, 0, 0, 0, 0, 0] order=[0] heap=[(4,2,0), (9,1,0), (15,3,0)]
-STEP 2: Settle Metro at distance 4; relaxed edges [2, 4, 8]
-STATE 2: dist=[0, 7, 4, 13, 1000000000, 12] settled=[1, 0, 1, 0, 0, 0] order=[0, 2] heap=[(7,1,0), (12,5,0), (9,1,0), (15,3,0), (13,3,0)]
-STEP 3: Settle Bank at distance 7; relaxed edges [6]
-STATE 3: dist=[0, 7, 4, 13, 1000000000, 9] settled=[1, 1, 1, 0, 0, 0] order=[0, 2, 1] heap=[(9,1,0), (9,5,0), (13,3,0), (15,3,0), (12,5,0)]
-STEP 4: Settle Mall at distance 9; relaxed edges [7]
-STATE 4: dist=[0, 7, 4, 13, 15, 9] settled=[1, 1, 1, 0, 0, 1] order=[0, 2, 1, 5] heap=[(12,5,0), (15,3,0), (13,3,0), (15,4,0)]
-STEP 5: Settle Docks at distance 13; relaxed edges []
-STATE 5: dist=[0, 7, 4, 13, 15, 9] settled=[1, 1, 1, 1, 0, 1] order=[0, 2, 1, 5, 3] heap=[(15,3,0), (15,4,0)]
-STEP 6: Settle Airfield at distance 15; relaxed edges []
-STATE 6: dist=[0, 7, 4, 13, 15, 9] settled=[1, 1, 1, 1, 1, 1] order=[0, 2, 1, 5, 3, 4] heap=[]
+STATE 0: dist=[0, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000] settled=[0, 0, 0, 0, 0, 0, 0] order=[] heap=[(0,0,0)]
+STEP 1: Settle Vault at distance 0; relaxed edges [0, 1]
+STATE 1: dist=[0, 5, 4, 1000000000, 1000000000, 1000000000, 1000000000] settled=[1, 0, 0, 0, 0, 0, 0] order=[0] heap=[(4,2,0), (5,1,0)]
+STEP 2: Settle Metro at distance 4; relaxed edges [4]
+STATE 2: dist=[0, 5, 4, 8, 1000000000, 1000000000, 1000000000] settled=[1, 0, 1, 0, 0, 0, 0] order=[0, 2] heap=[(5,1,0), (8,3,0)]
+STEP 3: Settle Bank at distance 5; relaxed edges [3, 5]
+STATE 3: dist=[0, 5, 4, 6, 9, 1000000000, 1000000000] settled=[1, 1, 1, 0, 0, 0, 0] order=[0, 2, 1] heap=[(6,3,0), (8,3,0), (9,4,0)]
+STEP 4: Settle Park at distance 6; relaxed edges [6, 7]
+STATE 4: dist=[0, 5, 4, 6, 8, 12, 1000000000] settled=[1, 1, 1, 1, 0, 0, 0] order=[0, 2, 1, 3] heap=[(8,3,0), (9,4,0), (8,4,0), (12,5,0)]
+STEP 5: Settle Mall at distance 8; relaxed edges [8]
+STATE 5: dist=[0, 5, 4, 6, 8, 12, 17] settled=[1, 1, 1, 1, 1, 0, 0] order=[0, 2, 1, 3, 4] heap=[(9,4,0), (12,5,0), (17,6,0)]
+STEP 6: Settle Docks at distance 12; relaxed edges [9]
+STATE 6: dist=[0, 5, 4, 6, 8, 12, 15] settled=[1, 1, 1, 1, 1, 1, 0] order=[0, 2, 1, 3, 4, 5] heap=[(15,6,0), (17,6,0)]
+STEP 7: Settle Air at distance 15; relaxed edges []
+STATE 7: dist=[0, 5, 4, 6, 8, 12, 15] settled=[1, 1, 1, 1, 1, 1, 1] order=[0, 2, 1, 3, 4, 5, 6] heap=[(17,6,0)]
 
 ### FINAL OUTPUT
 
 ```text
 ok=true
-dist=[0, 7, 4, 13, 15, 9]
-parent=[-1, 2, 0, 2, 5, 1]
+dist=[0, 5, 4, 6, 8, 12, 15]
+parent=[-1, 0, 0, 1, 3, 3, 5]
 
 ```
 ### VERIFICATION
@@ -259,60 +263,82 @@ parent=[-1, 2, 0, 2, 5, 1]
 
 ```text
 Input: source=Vault (vertex 0); includes an unreachable negative cycle
-Vertices (7):
+Vertices (8):
   0: Vault
-  1: Market
-  2: Bank
-  3: Docks
-  4: Airfield
-  5: Old Town
-  6: Safehouse
-Edges (8):
-  0: Vault -> Bank, weight=4, capacity=0
-  1: Vault -> Market, weight=5, capacity=0
-  2: Bank -> Market, weight=-2, capacity=0
-  3: Market -> Docks, weight=3, capacity=0
-  4: Bank -> Docks, weight=4, capacity=0
-  5: Docks -> Airfield, weight=5, capacity=0
-  6: Old Town -> Safehouse, weight=-4, capacity=0
-  7: Safehouse -> Old Town, weight=1, capacity=0
+  1: Bank
+  2: Metro
+  3: Park
+  4: Docks
+  5: Air
+  6: Ruins
+  7: Isle
+Edges (9):
+  0: Metro -> Docks, weight=-1, capacity=0
+  1: Vault -> Metro, weight=1, capacity=0
+  2: Docks -> Air, weight=-1, capacity=0
+  3: Metro -> Park, weight=1, capacity=0
+  4: Bank -> Park, weight=1, capacity=0
+  5: Vault -> Bank, weight=3, capacity=0
+  6: Bank -> Docks, weight=2, capacity=0
+  7: Ruins -> Isle, weight=-3, capacity=0
+  8: Isle -> Ruins, weight=1, capacity=0
 ```
 
 STEP 0: Start Bellman-Ford at Vault
-STATE 0: pass=1 next=0 arc=0:0->2(4) dist=[0, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 1: Relax arc 0: Vault -> Bank (weight 4)
-STATE 1: pass=1 next=1 arc=1:0->1(5) dist=[0, 1000000000, 4, 1000000000, 1000000000, 1000000000, 1000000000] changes=1 negCycle=0
-STEP 2: Relax arc 1: Vault -> Market (weight 5)
-STATE 2: pass=1 next=2 arc=2:2->1(-2) dist=[0, 5, 4, 1000000000, 1000000000, 1000000000, 1000000000] changes=2 negCycle=0
-STEP 3: Relax arc 2: Bank -> Market (weight -2)
-STATE 3: pass=1 next=3 arc=3:1->3(3) dist=[0, 2, 4, 1000000000, 1000000000, 1000000000, 1000000000] changes=3 negCycle=0
-STEP 4: Relax arc 3: Market -> Docks (weight 3)
-STATE 4: pass=1 next=4 arc=4:2->3(4) dist=[0, 2, 4, 5, 1000000000, 1000000000, 1000000000] changes=4 negCycle=0
-STEP 5: Keep arc 4: Bank -> Docks (weight 4)
-STATE 5: pass=1 next=5 arc=5:3->4(5) dist=[0, 2, 4, 5, 1000000000, 1000000000, 1000000000] changes=4 negCycle=0
-STEP 6: Relax arc 5: Docks -> Airfield (weight 5)
-STATE 6: pass=1 next=6 arc=6:5->6(-4) dist=[0, 2, 4, 5, 10, 1000000000, 1000000000] changes=5 negCycle=0
-STEP 7: Skip 2 arcs with unreachable source
-STATE 7: pass=2 next=0 arc=0:0->2(4) dist=[0, 2, 4, 5, 10, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 8: Keep arc 0: Vault -> Bank (weight 4)
-STATE 8: pass=2 next=1 arc=1:0->1(5) dist=[0, 2, 4, 5, 10, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 9: Keep arc 1: Vault -> Market (weight 5)
-STATE 9: pass=2 next=2 arc=2:2->1(-2) dist=[0, 2, 4, 5, 10, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 10: Keep arc 2: Bank -> Market (weight -2)
-STATE 10: pass=2 next=3 arc=3:1->3(3) dist=[0, 2, 4, 5, 10, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 11: Keep arc 3: Market -> Docks (weight 3)
-STATE 11: pass=2 next=4 arc=4:2->3(4) dist=[0, 2, 4, 5, 10, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 12: Keep arc 4: Bank -> Docks (weight 4)
-STATE 12: pass=2 next=5 arc=5:3->4(5) dist=[0, 2, 4, 5, 10, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 13: Keep arc 5: Docks -> Airfield (weight 5)
-STATE 13: pass=2 next=6 arc=6:5->6(-4) dist=[0, 2, 4, 5, 10, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 14: Skip 2 arcs with unreachable source; Pass 2 made no changes; Bellman-Ford finished
-STATE 14: pass=2 next=8 arc=none dist=[0, 2, 4, 5, 10, 1000000000, 1000000000] changes=0 negCycle=0
+STATE 0: pass=1 next=0 arc=0:2->4(-1) dist=[0, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 1: Skip 1 arc with unreachable source
+STATE 1: pass=1 next=1 arc=1:0->2(1) dist=[0, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 2: Relax arc 1: Vault -> Metro (weight 1)
+STATE 2: pass=1 next=2 arc=2:4->5(-1) dist=[0, 1000000000, 1, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 3: Skip 1 arc with unreachable source
+STATE 3: pass=1 next=3 arc=3:2->3(1) dist=[0, 1000000000, 1, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 4: Relax arc 3: Metro -> Park (weight 1)
+STATE 4: pass=1 next=4 arc=4:1->3(1) dist=[0, 1000000000, 1, 2, 1000000000, 1000000000, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 5: Skip 1 arc with unreachable source
+STATE 5: pass=1 next=5 arc=5:0->1(3) dist=[0, 1000000000, 1, 2, 1000000000, 1000000000, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 6: Relax arc 5: Vault -> Bank (weight 3)
+STATE 6: pass=1 next=6 arc=6:1->4(2) dist=[0, 3, 1, 2, 1000000000, 1000000000, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 7: Relax arc 6: Bank -> Docks (weight 2)
+STATE 7: pass=1 next=7 arc=7:6->7(-3) dist=[0, 3, 1, 2, 5, 1000000000, 1000000000, 1000000000] changes=4 negCycle=0
+STEP 8: Skip 2 arcs with unreachable source
+STATE 8: pass=2 next=0 arc=0:2->4(-1) dist=[0, 3, 1, 2, 5, 1000000000, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 9: Relax arc 0: Metro -> Docks (weight -1)
+STATE 9: pass=2 next=1 arc=1:0->2(1) dist=[0, 3, 1, 2, 0, 1000000000, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 10: Keep arc 1: Vault -> Metro (weight 1)
+STATE 10: pass=2 next=2 arc=2:4->5(-1) dist=[0, 3, 1, 2, 0, 1000000000, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 11: Relax arc 2: Docks -> Air (weight -1)
+STATE 11: pass=2 next=3 arc=3:2->3(1) dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 12: Keep arc 3: Metro -> Park (weight 1)
+STATE 12: pass=2 next=4 arc=4:1->3(1) dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 13: Keep arc 4: Bank -> Park (weight 1)
+STATE 13: pass=2 next=5 arc=5:0->1(3) dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 14: Keep arc 5: Vault -> Bank (weight 3)
+STATE 14: pass=2 next=6 arc=6:1->4(2) dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 15: Keep arc 6: Bank -> Docks (weight 2)
+STATE 15: pass=2 next=7 arc=7:6->7(-3) dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 16: Skip 2 arcs with unreachable source
+STATE 16: pass=3 next=0 arc=0:2->4(-1) dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 17: Keep arc 0: Metro -> Docks (weight -1)
+STATE 17: pass=3 next=1 arc=1:0->2(1) dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 18: Keep arc 1: Vault -> Metro (weight 1)
+STATE 18: pass=3 next=2 arc=2:4->5(-1) dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 19: Keep arc 2: Docks -> Air (weight -1)
+STATE 19: pass=3 next=3 arc=3:2->3(1) dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 20: Keep arc 3: Metro -> Park (weight 1)
+STATE 20: pass=3 next=4 arc=4:1->3(1) dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 21: Keep arc 4: Bank -> Park (weight 1)
+STATE 21: pass=3 next=5 arc=5:0->1(3) dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 22: Keep arc 5: Vault -> Bank (weight 3)
+STATE 22: pass=3 next=6 arc=6:1->4(2) dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 23: Keep arc 6: Bank -> Docks (weight 2)
+STATE 23: pass=3 next=7 arc=7:6->7(-3) dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 24: Skip 2 arcs with unreachable source; Pass 3 made no changes; Bellman-Ford finished
+STATE 24: pass=3 next=9 arc=none dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000] changes=0 negCycle=0
 
 ### FINAL OUTPUT
 
 ```text
-dist=[0, 2, 4, 5, 10, 1000000000, 1000000000]
+dist=[0, 3, 1, 2, 0, -1, 1000000000, 1000000000]
 negativeCycle=false
 
 ```
@@ -333,146 +359,180 @@ negativeCycle=false
 
 ```text
 Input: source=Vault (vertex 0); Docks->Bank rebate added
-Vertices (7):
+Vertices (8):
   0: Vault
-  1: Market
-  2: Bank
-  3: Docks
-  4: Airfield
-  5: Old Town
-  6: Safehouse
-Edges (9):
-  0: Vault -> Bank, weight=4, capacity=0
-  1: Vault -> Market, weight=5, capacity=0
-  2: Bank -> Market, weight=-2, capacity=0
-  3: Market -> Docks, weight=3, capacity=0
-  4: Bank -> Docks, weight=4, capacity=0
-  5: Docks -> Airfield, weight=5, capacity=0
-  6: Old Town -> Safehouse, weight=-4, capacity=0
-  7: Safehouse -> Old Town, weight=1, capacity=0
-  8: Docks -> Bank, weight=-6, capacity=0
+  1: Bank
+  2: Metro
+  3: Park
+  4: Docks
+  5: Air
+  6: Ruins
+  7: Isle
+Edges (10):
+  0: Metro -> Docks, weight=-1, capacity=0
+  1: Vault -> Metro, weight=1, capacity=0
+  2: Docks -> Air, weight=-1, capacity=0
+  3: Metro -> Park, weight=1, capacity=0
+  4: Bank -> Park, weight=1, capacity=0
+  5: Vault -> Bank, weight=3, capacity=0
+  6: Bank -> Docks, weight=2, capacity=0
+  7: Ruins -> Isle, weight=-3, capacity=0
+  8: Isle -> Ruins, weight=1, capacity=0
+  9: Docks -> Bank, weight=-6, capacity=0
 ```
 
 STEP 0: Start Bellman-Ford at Vault
-STATE 0: pass=1 next=0 arc=0:0->2(4) dist=[0, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 1: Relax arc 0: Vault -> Bank (weight 4)
-STATE 1: pass=1 next=1 arc=1:0->1(5) dist=[0, 1000000000, 4, 1000000000, 1000000000, 1000000000, 1000000000] changes=1 negCycle=0
-STEP 2: Relax arc 1: Vault -> Market (weight 5)
-STATE 2: pass=1 next=2 arc=2:2->1(-2) dist=[0, 5, 4, 1000000000, 1000000000, 1000000000, 1000000000] changes=2 negCycle=0
-STEP 3: Relax arc 2: Bank -> Market (weight -2)
-STATE 3: pass=1 next=3 arc=3:1->3(3) dist=[0, 2, 4, 1000000000, 1000000000, 1000000000, 1000000000] changes=3 negCycle=0
-STEP 4: Relax arc 3: Market -> Docks (weight 3)
-STATE 4: pass=1 next=4 arc=4:2->3(4) dist=[0, 2, 4, 5, 1000000000, 1000000000, 1000000000] changes=4 negCycle=0
-STEP 5: Keep arc 4: Bank -> Docks (weight 4)
-STATE 5: pass=1 next=5 arc=5:3->4(5) dist=[0, 2, 4, 5, 1000000000, 1000000000, 1000000000] changes=4 negCycle=0
-STEP 6: Relax arc 5: Docks -> Airfield (weight 5)
-STATE 6: pass=1 next=6 arc=6:5->6(-4) dist=[0, 2, 4, 5, 10, 1000000000, 1000000000] changes=5 negCycle=0
-STEP 7: Skip 2 arcs with unreachable source
-STATE 7: pass=1 next=8 arc=8:3->2(-6) dist=[0, 2, 4, 5, 10, 1000000000, 1000000000] changes=5 negCycle=0
-STEP 8: Relax arc 8: Docks -> Bank (weight -6)
-STATE 8: pass=2 next=0 arc=0:0->2(4) dist=[0, 2, -1, 5, 10, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 9: Keep arc 0: Vault -> Bank (weight 4)
-STATE 9: pass=2 next=1 arc=1:0->1(5) dist=[0, 2, -1, 5, 10, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 10: Keep arc 1: Vault -> Market (weight 5)
-STATE 10: pass=2 next=2 arc=2:2->1(-2) dist=[0, 2, -1, 5, 10, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 11: Relax arc 2: Bank -> Market (weight -2)
-STATE 11: pass=2 next=3 arc=3:1->3(3) dist=[0, -3, -1, 5, 10, 1000000000, 1000000000] changes=1 negCycle=0
-STEP 12: Relax arc 3: Market -> Docks (weight 3)
-STATE 12: pass=2 next=4 arc=4:2->3(4) dist=[0, -3, -1, 0, 10, 1000000000, 1000000000] changes=2 negCycle=0
-STEP 13: Keep arc 4: Bank -> Docks (weight 4)
-STATE 13: pass=2 next=5 arc=5:3->4(5) dist=[0, -3, -1, 0, 10, 1000000000, 1000000000] changes=2 negCycle=0
-STEP 14: Relax arc 5: Docks -> Airfield (weight 5)
-STATE 14: pass=2 next=6 arc=6:5->6(-4) dist=[0, -3, -1, 0, 5, 1000000000, 1000000000] changes=3 negCycle=0
-STEP 15: Skip 2 arcs with unreachable source
-STATE 15: pass=2 next=8 arc=8:3->2(-6) dist=[0, -3, -1, 0, 5, 1000000000, 1000000000] changes=3 negCycle=0
-STEP 16: Relax arc 8: Docks -> Bank (weight -6)
-STATE 16: pass=3 next=0 arc=0:0->2(4) dist=[0, -3, -6, 0, 5, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 17: Keep arc 0: Vault -> Bank (weight 4)
-STATE 17: pass=3 next=1 arc=1:0->1(5) dist=[0, -3, -6, 0, 5, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 18: Keep arc 1: Vault -> Market (weight 5)
-STATE 18: pass=3 next=2 arc=2:2->1(-2) dist=[0, -3, -6, 0, 5, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 19: Relax arc 2: Bank -> Market (weight -2)
-STATE 19: pass=3 next=3 arc=3:1->3(3) dist=[0, -8, -6, 0, 5, 1000000000, 1000000000] changes=1 negCycle=0
-STEP 20: Relax arc 3: Market -> Docks (weight 3)
-STATE 20: pass=3 next=4 arc=4:2->3(4) dist=[0, -8, -6, -5, 5, 1000000000, 1000000000] changes=2 negCycle=0
-STEP 21: Keep arc 4: Bank -> Docks (weight 4)
-STATE 21: pass=3 next=5 arc=5:3->4(5) dist=[0, -8, -6, -5, 5, 1000000000, 1000000000] changes=2 negCycle=0
-STEP 22: Relax arc 5: Docks -> Airfield (weight 5)
-STATE 22: pass=3 next=6 arc=6:5->6(-4) dist=[0, -8, -6, -5, 0, 1000000000, 1000000000] changes=3 negCycle=0
-STEP 23: Skip 2 arcs with unreachable source
-STATE 23: pass=3 next=8 arc=8:3->2(-6) dist=[0, -8, -6, -5, 0, 1000000000, 1000000000] changes=3 negCycle=0
-STEP 24: Relax arc 8: Docks -> Bank (weight -6)
-STATE 24: pass=4 next=0 arc=0:0->2(4) dist=[0, -8, -11, -5, 0, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 25: Keep arc 0: Vault -> Bank (weight 4)
-STATE 25: pass=4 next=1 arc=1:0->1(5) dist=[0, -8, -11, -5, 0, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 26: Keep arc 1: Vault -> Market (weight 5)
-STATE 26: pass=4 next=2 arc=2:2->1(-2) dist=[0, -8, -11, -5, 0, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 27: Relax arc 2: Bank -> Market (weight -2)
-STATE 27: pass=4 next=3 arc=3:1->3(3) dist=[0, -13, -11, -5, 0, 1000000000, 1000000000] changes=1 negCycle=0
-STEP 28: Relax arc 3: Market -> Docks (weight 3)
-STATE 28: pass=4 next=4 arc=4:2->3(4) dist=[0, -13, -11, -10, 0, 1000000000, 1000000000] changes=2 negCycle=0
-STEP 29: Keep arc 4: Bank -> Docks (weight 4)
-STATE 29: pass=4 next=5 arc=5:3->4(5) dist=[0, -13, -11, -10, 0, 1000000000, 1000000000] changes=2 negCycle=0
-STEP 30: Relax arc 5: Docks -> Airfield (weight 5)
-STATE 30: pass=4 next=6 arc=6:5->6(-4) dist=[0, -13, -11, -10, -5, 1000000000, 1000000000] changes=3 negCycle=0
-STEP 31: Skip 2 arcs with unreachable source
-STATE 31: pass=4 next=8 arc=8:3->2(-6) dist=[0, -13, -11, -10, -5, 1000000000, 1000000000] changes=3 negCycle=0
-STEP 32: Relax arc 8: Docks -> Bank (weight -6)
-STATE 32: pass=5 next=0 arc=0:0->2(4) dist=[0, -13, -16, -10, -5, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 33: Keep arc 0: Vault -> Bank (weight 4)
-STATE 33: pass=5 next=1 arc=1:0->1(5) dist=[0, -13, -16, -10, -5, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 34: Keep arc 1: Vault -> Market (weight 5)
-STATE 34: pass=5 next=2 arc=2:2->1(-2) dist=[0, -13, -16, -10, -5, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 35: Relax arc 2: Bank -> Market (weight -2)
-STATE 35: pass=5 next=3 arc=3:1->3(3) dist=[0, -18, -16, -10, -5, 1000000000, 1000000000] changes=1 negCycle=0
-STEP 36: Relax arc 3: Market -> Docks (weight 3)
-STATE 36: pass=5 next=4 arc=4:2->3(4) dist=[0, -18, -16, -15, -5, 1000000000, 1000000000] changes=2 negCycle=0
-STEP 37: Keep arc 4: Bank -> Docks (weight 4)
-STATE 37: pass=5 next=5 arc=5:3->4(5) dist=[0, -18, -16, -15, -5, 1000000000, 1000000000] changes=2 negCycle=0
-STEP 38: Relax arc 5: Docks -> Airfield (weight 5)
-STATE 38: pass=5 next=6 arc=6:5->6(-4) dist=[0, -18, -16, -15, -10, 1000000000, 1000000000] changes=3 negCycle=0
-STEP 39: Skip 2 arcs with unreachable source
-STATE 39: pass=5 next=8 arc=8:3->2(-6) dist=[0, -18, -16, -15, -10, 1000000000, 1000000000] changes=3 negCycle=0
-STEP 40: Relax arc 8: Docks -> Bank (weight -6)
-STATE 40: pass=6 next=0 arc=0:0->2(4) dist=[0, -18, -21, -15, -10, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 41: Keep arc 0: Vault -> Bank (weight 4)
-STATE 41: pass=6 next=1 arc=1:0->1(5) dist=[0, -18, -21, -15, -10, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 42: Keep arc 1: Vault -> Market (weight 5)
-STATE 42: pass=6 next=2 arc=2:2->1(-2) dist=[0, -18, -21, -15, -10, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 43: Relax arc 2: Bank -> Market (weight -2)
-STATE 43: pass=6 next=3 arc=3:1->3(3) dist=[0, -23, -21, -15, -10, 1000000000, 1000000000] changes=1 negCycle=0
-STEP 44: Relax arc 3: Market -> Docks (weight 3)
-STATE 44: pass=6 next=4 arc=4:2->3(4) dist=[0, -23, -21, -20, -10, 1000000000, 1000000000] changes=2 negCycle=0
-STEP 45: Keep arc 4: Bank -> Docks (weight 4)
-STATE 45: pass=6 next=5 arc=5:3->4(5) dist=[0, -23, -21, -20, -10, 1000000000, 1000000000] changes=2 negCycle=0
-STEP 46: Relax arc 5: Docks -> Airfield (weight 5)
-STATE 46: pass=6 next=6 arc=6:5->6(-4) dist=[0, -23, -21, -20, -15, 1000000000, 1000000000] changes=3 negCycle=0
-STEP 47: Skip 2 arcs with unreachable source
-STATE 47: pass=6 next=8 arc=8:3->2(-6) dist=[0, -23, -21, -20, -15, 1000000000, 1000000000] changes=3 negCycle=0
-STEP 48: Relax arc 8: Docks -> Bank (weight -6)
-STATE 48: pass=7 next=0 arc=0:0->2(4) dist=[0, -23, -26, -20, -15, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 49: Keep arc 0: Vault -> Bank (weight 4)
-STATE 49: pass=7 next=1 arc=1:0->1(5) dist=[0, -23, -26, -20, -15, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 50: Keep arc 1: Vault -> Market (weight 5)
-STATE 50: pass=7 next=2 arc=2:2->1(-2) dist=[0, -23, -26, -20, -15, 1000000000, 1000000000] changes=0 negCycle=0
-STEP 51: Relax arc 2: Bank -> Market (weight -2)
-STATE 51: pass=7 next=3 arc=3:1->3(3) dist=[0, -28, -26, -20, -15, 1000000000, 1000000000] changes=1 negCycle=0
-STEP 52: Relax arc 3: Market -> Docks (weight 3)
-STATE 52: pass=7 next=4 arc=4:2->3(4) dist=[0, -28, -26, -25, -15, 1000000000, 1000000000] changes=2 negCycle=0
-STEP 53: Keep arc 4: Bank -> Docks (weight 4)
-STATE 53: pass=7 next=5 arc=5:3->4(5) dist=[0, -28, -26, -25, -15, 1000000000, 1000000000] changes=2 negCycle=0
-STEP 54: Relax arc 5: Docks -> Airfield (weight 5)
-STATE 54: pass=7 next=6 arc=6:5->6(-4) dist=[0, -28, -26, -25, -20, 1000000000, 1000000000] changes=3 negCycle=0
-STEP 55: Skip 2 arcs with unreachable source
-STATE 55: pass=7 next=8 arc=8:3->2(-6) dist=[0, -28, -26, -25, -20, 1000000000, 1000000000] changes=3 negCycle=0
-STEP 56: Reachable negative cycle detected
-STATE 56: pass=7 next=9 arc=none dist=[0, -28, -31, -25, -20, 1000000000, 1000000000] changes=4 negCycle=1
+STATE 0: pass=1 next=0 arc=0:2->4(-1) dist=[0, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 1: Skip 1 arc with unreachable source
+STATE 1: pass=1 next=1 arc=1:0->2(1) dist=[0, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 2: Relax arc 1: Vault -> Metro (weight 1)
+STATE 2: pass=1 next=2 arc=2:4->5(-1) dist=[0, 1000000000, 1, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 3: Skip 1 arc with unreachable source
+STATE 3: pass=1 next=3 arc=3:2->3(1) dist=[0, 1000000000, 1, 1000000000, 1000000000, 1000000000, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 4: Relax arc 3: Metro -> Park (weight 1)
+STATE 4: pass=1 next=4 arc=4:1->3(1) dist=[0, 1000000000, 1, 2, 1000000000, 1000000000, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 5: Skip 1 arc with unreachable source
+STATE 5: pass=1 next=5 arc=5:0->1(3) dist=[0, 1000000000, 1, 2, 1000000000, 1000000000, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 6: Relax arc 5: Vault -> Bank (weight 3)
+STATE 6: pass=1 next=6 arc=6:1->4(2) dist=[0, 3, 1, 2, 1000000000, 1000000000, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 7: Relax arc 6: Bank -> Docks (weight 2)
+STATE 7: pass=1 next=7 arc=7:6->7(-3) dist=[0, 3, 1, 2, 5, 1000000000, 1000000000, 1000000000] changes=4 negCycle=0
+STEP 8: Skip 2 arcs with unreachable source
+STATE 8: pass=1 next=9 arc=9:4->1(-6) dist=[0, 3, 1, 2, 5, 1000000000, 1000000000, 1000000000] changes=4 negCycle=0
+STEP 9: Relax arc 9: Docks -> Bank (weight -6)
+STATE 9: pass=2 next=0 arc=0:2->4(-1) dist=[0, -1, 1, 2, 5, 1000000000, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 10: Relax arc 0: Metro -> Docks (weight -1)
+STATE 10: pass=2 next=1 arc=1:0->2(1) dist=[0, -1, 1, 2, 0, 1000000000, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 11: Keep arc 1: Vault -> Metro (weight 1)
+STATE 11: pass=2 next=2 arc=2:4->5(-1) dist=[0, -1, 1, 2, 0, 1000000000, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 12: Relax arc 2: Docks -> Air (weight -1)
+STATE 12: pass=2 next=3 arc=3:2->3(1) dist=[0, -1, 1, 2, 0, -1, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 13: Keep arc 3: Metro -> Park (weight 1)
+STATE 13: pass=2 next=4 arc=4:1->3(1) dist=[0, -1, 1, 2, 0, -1, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 14: Relax arc 4: Bank -> Park (weight 1)
+STATE 14: pass=2 next=5 arc=5:0->1(3) dist=[0, -1, 1, 0, 0, -1, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 15: Keep arc 5: Vault -> Bank (weight 3)
+STATE 15: pass=2 next=6 arc=6:1->4(2) dist=[0, -1, 1, 0, 0, -1, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 16: Keep arc 6: Bank -> Docks (weight 2)
+STATE 16: pass=2 next=7 arc=7:6->7(-3) dist=[0, -1, 1, 0, 0, -1, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 17: Skip 2 arcs with unreachable source
+STATE 17: pass=2 next=9 arc=9:4->1(-6) dist=[0, -1, 1, 0, 0, -1, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 18: Relax arc 9: Docks -> Bank (weight -6)
+STATE 18: pass=3 next=0 arc=0:2->4(-1) dist=[0, -6, 1, 0, 0, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 19: Keep arc 0: Metro -> Docks (weight -1)
+STATE 19: pass=3 next=1 arc=1:0->2(1) dist=[0, -6, 1, 0, 0, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 20: Keep arc 1: Vault -> Metro (weight 1)
+STATE 20: pass=3 next=2 arc=2:4->5(-1) dist=[0, -6, 1, 0, 0, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 21: Keep arc 2: Docks -> Air (weight -1)
+STATE 21: pass=3 next=3 arc=3:2->3(1) dist=[0, -6, 1, 0, 0, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 22: Keep arc 3: Metro -> Park (weight 1)
+STATE 22: pass=3 next=4 arc=4:1->3(1) dist=[0, -6, 1, 0, 0, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 23: Relax arc 4: Bank -> Park (weight 1)
+STATE 23: pass=3 next=5 arc=5:0->1(3) dist=[0, -6, 1, -5, 0, -1, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 24: Keep arc 5: Vault -> Bank (weight 3)
+STATE 24: pass=3 next=6 arc=6:1->4(2) dist=[0, -6, 1, -5, 0, -1, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 25: Relax arc 6: Bank -> Docks (weight 2)
+STATE 25: pass=3 next=7 arc=7:6->7(-3) dist=[0, -6, 1, -5, -4, -1, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 26: Skip 2 arcs with unreachable source
+STATE 26: pass=3 next=9 arc=9:4->1(-6) dist=[0, -6, 1, -5, -4, -1, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 27: Relax arc 9: Docks -> Bank (weight -6)
+STATE 27: pass=4 next=0 arc=0:2->4(-1) dist=[0, -10, 1, -5, -4, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 28: Keep arc 0: Metro -> Docks (weight -1)
+STATE 28: pass=4 next=1 arc=1:0->2(1) dist=[0, -10, 1, -5, -4, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 29: Keep arc 1: Vault -> Metro (weight 1)
+STATE 29: pass=4 next=2 arc=2:4->5(-1) dist=[0, -10, 1, -5, -4, -1, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 30: Relax arc 2: Docks -> Air (weight -1)
+STATE 30: pass=4 next=3 arc=3:2->3(1) dist=[0, -10, 1, -5, -4, -5, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 31: Keep arc 3: Metro -> Park (weight 1)
+STATE 31: pass=4 next=4 arc=4:1->3(1) dist=[0, -10, 1, -5, -4, -5, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 32: Relax arc 4: Bank -> Park (weight 1)
+STATE 32: pass=4 next=5 arc=5:0->1(3) dist=[0, -10, 1, -9, -4, -5, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 33: Keep arc 5: Vault -> Bank (weight 3)
+STATE 33: pass=4 next=6 arc=6:1->4(2) dist=[0, -10, 1, -9, -4, -5, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 34: Relax arc 6: Bank -> Docks (weight 2)
+STATE 34: pass=4 next=7 arc=7:6->7(-3) dist=[0, -10, 1, -9, -8, -5, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 35: Skip 2 arcs with unreachable source
+STATE 35: pass=4 next=9 arc=9:4->1(-6) dist=[0, -10, 1, -9, -8, -5, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 36: Relax arc 9: Docks -> Bank (weight -6)
+STATE 36: pass=5 next=0 arc=0:2->4(-1) dist=[0, -14, 1, -9, -8, -5, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 37: Keep arc 0: Metro -> Docks (weight -1)
+STATE 37: pass=5 next=1 arc=1:0->2(1) dist=[0, -14, 1, -9, -8, -5, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 38: Keep arc 1: Vault -> Metro (weight 1)
+STATE 38: pass=5 next=2 arc=2:4->5(-1) dist=[0, -14, 1, -9, -8, -5, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 39: Relax arc 2: Docks -> Air (weight -1)
+STATE 39: pass=5 next=3 arc=3:2->3(1) dist=[0, -14, 1, -9, -8, -9, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 40: Keep arc 3: Metro -> Park (weight 1)
+STATE 40: pass=5 next=4 arc=4:1->3(1) dist=[0, -14, 1, -9, -8, -9, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 41: Relax arc 4: Bank -> Park (weight 1)
+STATE 41: pass=5 next=5 arc=5:0->1(3) dist=[0, -14, 1, -13, -8, -9, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 42: Keep arc 5: Vault -> Bank (weight 3)
+STATE 42: pass=5 next=6 arc=6:1->4(2) dist=[0, -14, 1, -13, -8, -9, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 43: Relax arc 6: Bank -> Docks (weight 2)
+STATE 43: pass=5 next=7 arc=7:6->7(-3) dist=[0, -14, 1, -13, -12, -9, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 44: Skip 2 arcs with unreachable source
+STATE 44: pass=5 next=9 arc=9:4->1(-6) dist=[0, -14, 1, -13, -12, -9, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 45: Relax arc 9: Docks -> Bank (weight -6)
+STATE 45: pass=6 next=0 arc=0:2->4(-1) dist=[0, -18, 1, -13, -12, -9, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 46: Keep arc 0: Metro -> Docks (weight -1)
+STATE 46: pass=6 next=1 arc=1:0->2(1) dist=[0, -18, 1, -13, -12, -9, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 47: Keep arc 1: Vault -> Metro (weight 1)
+STATE 47: pass=6 next=2 arc=2:4->5(-1) dist=[0, -18, 1, -13, -12, -9, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 48: Relax arc 2: Docks -> Air (weight -1)
+STATE 48: pass=6 next=3 arc=3:2->3(1) dist=[0, -18, 1, -13, -12, -13, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 49: Keep arc 3: Metro -> Park (weight 1)
+STATE 49: pass=6 next=4 arc=4:1->3(1) dist=[0, -18, 1, -13, -12, -13, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 50: Relax arc 4: Bank -> Park (weight 1)
+STATE 50: pass=6 next=5 arc=5:0->1(3) dist=[0, -18, 1, -17, -12, -13, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 51: Keep arc 5: Vault -> Bank (weight 3)
+STATE 51: pass=6 next=6 arc=6:1->4(2) dist=[0, -18, 1, -17, -12, -13, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 52: Relax arc 6: Bank -> Docks (weight 2)
+STATE 52: pass=6 next=7 arc=7:6->7(-3) dist=[0, -18, 1, -17, -16, -13, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 53: Skip 2 arcs with unreachable source
+STATE 53: pass=6 next=9 arc=9:4->1(-6) dist=[0, -18, 1, -17, -16, -13, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 54: Relax arc 9: Docks -> Bank (weight -6)
+STATE 54: pass=7 next=0 arc=0:2->4(-1) dist=[0, -22, 1, -17, -16, -13, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 55: Keep arc 0: Metro -> Docks (weight -1)
+STATE 55: pass=7 next=1 arc=1:0->2(1) dist=[0, -22, 1, -17, -16, -13, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 56: Keep arc 1: Vault -> Metro (weight 1)
+STATE 56: pass=7 next=2 arc=2:4->5(-1) dist=[0, -22, 1, -17, -16, -13, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 57: Relax arc 2: Docks -> Air (weight -1)
+STATE 57: pass=7 next=3 arc=3:2->3(1) dist=[0, -22, 1, -17, -16, -17, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 58: Keep arc 3: Metro -> Park (weight 1)
+STATE 58: pass=7 next=4 arc=4:1->3(1) dist=[0, -22, 1, -17, -16, -17, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 59: Relax arc 4: Bank -> Park (weight 1)
+STATE 59: pass=7 next=5 arc=5:0->1(3) dist=[0, -22, 1, -21, -16, -17, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 60: Keep arc 5: Vault -> Bank (weight 3)
+STATE 60: pass=7 next=6 arc=6:1->4(2) dist=[0, -22, 1, -21, -16, -17, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 61: Relax arc 6: Bank -> Docks (weight 2)
+STATE 61: pass=7 next=7 arc=7:6->7(-3) dist=[0, -22, 1, -21, -20, -17, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 62: Skip 2 arcs with unreachable source
+STATE 62: pass=7 next=9 arc=9:4->1(-6) dist=[0, -22, 1, -21, -20, -17, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 63: Relax arc 9: Docks -> Bank (weight -6)
+STATE 63: pass=8 next=0 arc=0:2->4(-1) dist=[0, -26, 1, -21, -20, -17, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 64: Keep arc 0: Metro -> Docks (weight -1)
+STATE 64: pass=8 next=1 arc=1:0->2(1) dist=[0, -26, 1, -21, -20, -17, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 65: Keep arc 1: Vault -> Metro (weight 1)
+STATE 65: pass=8 next=2 arc=2:4->5(-1) dist=[0, -26, 1, -21, -20, -17, 1000000000, 1000000000] changes=0 negCycle=0
+STEP 66: Relax arc 2: Docks -> Air (weight -1)
+STATE 66: pass=8 next=3 arc=3:2->3(1) dist=[0, -26, 1, -21, -20, -21, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 67: Keep arc 3: Metro -> Park (weight 1)
+STATE 67: pass=8 next=4 arc=4:1->3(1) dist=[0, -26, 1, -21, -20, -21, 1000000000, 1000000000] changes=1 negCycle=0
+STEP 68: Relax arc 4: Bank -> Park (weight 1)
+STATE 68: pass=8 next=5 arc=5:0->1(3) dist=[0, -26, 1, -25, -20, -21, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 69: Keep arc 5: Vault -> Bank (weight 3)
+STATE 69: pass=8 next=6 arc=6:1->4(2) dist=[0, -26, 1, -25, -20, -21, 1000000000, 1000000000] changes=2 negCycle=0
+STEP 70: Relax arc 6: Bank -> Docks (weight 2)
+STATE 70: pass=8 next=7 arc=7:6->7(-3) dist=[0, -26, 1, -25, -24, -21, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 71: Skip 2 arcs with unreachable source
+STATE 71: pass=8 next=9 arc=9:4->1(-6) dist=[0, -26, 1, -25, -24, -21, 1000000000, 1000000000] changes=3 negCycle=0
+STEP 72: Reachable negative cycle detected
+STATE 72: pass=8 next=10 arc=none dist=[0, -30, 1, -25, -24, -21, 1000000000, 1000000000] changes=4 negCycle=1
 
 ### FINAL OUTPUT
 
 ```text
 negativeCycle=true
-cycle=[3, 2, 1, 3]
+cycle=[1, 4, 1]
 
 ```
 ### VERIFICATION
@@ -480,7 +540,7 @@ cycle=[3, 2, 1, 3]
 ```text
 [PASS] negative-cycle graph is directed
 [PASS] cycle is a valid directed closed walk
-[PASS] cycle has negative total weight - cycle weight -5
+[PASS] cycle has negative total weight - cycle weight -4
 [PASS] negative cycle is reachable from source
 ```
 
@@ -490,57 +550,61 @@ cycle=[3, 2, 1, 3]
 
 ```text
 Input: Minimum spanning tree for all districts
-Vertices (6):
+Vertices (7):
   0: Vault
   1: Bank
-  2: Market
-  3: Metro
+  2: Metro
+  3: Park
   4: Mall
-  5: Airfield
-Edges (11):
-  0: Vault -- Bank, weight=4, capacity=0
-  1: Vault -- Market, weight=2, capacity=0
-  2: Bank -- Market, weight=1, capacity=0
-  3: Bank -- Metro, weight=5, capacity=0
-  4: Market -- Metro, weight=8, capacity=0
-  5: Market -- Mall, weight=10, capacity=0
-  6: Metro -- Mall, weight=2, capacity=0
-  7: Metro -- Airfield, weight=6, capacity=0
-  8: Mall -- Airfield, weight=3, capacity=0
-  9: Bank -- Airfield, weight=11, capacity=0
-  10: Vault -- Metro, weight=5, capacity=0
+  5: Docks
+  6: Air
+Edges (12):
+  0: Vault -- Bank, weight=13, capacity=0
+  1: Vault -- Metro, weight=19, capacity=0
+  2: Bank -- Metro, weight=12, capacity=0
+  3: Bank -- Park, weight=14, capacity=0
+  4: Metro -- Park, weight=8, capacity=0
+  5: Bank -- Mall, weight=15, capacity=0
+  6: Park -- Mall, weight=6, capacity=0
+  7: Park -- Docks, weight=11, capacity=0
+  8: Metro -- Docks, weight=1, capacity=0
+  9: Mall -- Air, weight=5, capacity=0
+  10: Docks -- Air, weight=10, capacity=0
+  11: Park -- Air, weight=3, capacity=0
 ```
 
-STEP 0: Initialize Kruskal with 11 edges
-STATE 0: accepted=[] weight=0 components=6 status=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-STEP 1: Accept edge 2 (Bank-Market, weight 1)
-STATE 1: accepted=[2] weight=1 components=5 status=[0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0]
-STEP 2: Accept edge 1 (Vault-Market, weight 2)
-STATE 2: accepted=[2, 1] weight=3 components=4 status=[0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]
-STEP 3: Accept edge 6 (Metro-Mall, weight 2)
-STATE 3: accepted=[2, 1, 6] weight=5 components=3 status=[0, 1, 1, 0, 0, 0, 1, 0, 0, 0, 0]
-STEP 4: Accept edge 8 (Mall-Airfield, weight 3)
-STATE 4: accepted=[2, 1, 6, 8] weight=8 components=2 status=[0, 1, 1, 0, 0, 0, 1, 0, 1, 0, 0]
-STEP 5: Reject edge 0 (Vault-Bank, weight 4)
-STATE 5: accepted=[2, 1, 6, 8] weight=8 components=2 status=[2, 1, 1, 0, 0, 0, 1, 0, 1, 0, 0]
-STEP 6: Accept edge 3 (Bank-Metro, weight 5)
-STATE 6: accepted=[2, 1, 6, 8, 3] weight=13 components=1 status=[2, 1, 1, 1, 0, 0, 1, 0, 1, 0, 0]
-STEP 7: Reject edge 10 (Vault-Metro, weight 5)
-STATE 7: accepted=[2, 1, 6, 8, 3] weight=13 components=1 status=[2, 1, 1, 1, 0, 0, 1, 0, 1, 0, 2]
-STEP 8: Reject edge 7 (Metro-Airfield, weight 6)
-STATE 8: accepted=[2, 1, 6, 8, 3] weight=13 components=1 status=[2, 1, 1, 1, 0, 0, 1, 2, 1, 0, 2]
-STEP 9: Reject edge 4 (Market-Metro, weight 8)
-STATE 9: accepted=[2, 1, 6, 8, 3] weight=13 components=1 status=[2, 1, 1, 1, 2, 0, 1, 2, 1, 0, 2]
-STEP 10: Reject edge 5 (Market-Mall, weight 10)
-STATE 10: accepted=[2, 1, 6, 8, 3] weight=13 components=1 status=[2, 1, 1, 1, 2, 2, 1, 2, 1, 0, 2]
-STEP 11: Reject edge 9 (Bank-Airfield, weight 11)
-STATE 11: accepted=[2, 1, 6, 8, 3] weight=13 components=1 status=[2, 1, 1, 1, 2, 2, 1, 2, 1, 2, 2]
+STEP 0: Initialize Kruskal with 12 edges
+STATE 0: accepted=[] weight=0 components=7 status=[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+STEP 1: Accept edge 8 (Metro-Docks, weight 1)
+STATE 1: accepted=[8] weight=1 components=6 status=[0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0]
+STEP 2: Accept edge 11 (Park-Air, weight 3)
+STATE 2: accepted=[8, 11] weight=4 components=5 status=[0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1]
+STEP 3: Accept edge 9 (Mall-Air, weight 5)
+STATE 3: accepted=[8, 11, 9] weight=9 components=4 status=[0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 1]
+STEP 4: Reject edge 6 (Park-Mall, weight 6)
+STATE 4: accepted=[8, 11, 9] weight=9 components=4 status=[0, 0, 0, 0, 0, 0, 2, 0, 1, 1, 0, 1]
+STEP 5: Accept edge 4 (Metro-Park, weight 8)
+STATE 5: accepted=[8, 11, 9, 4] weight=17 components=3 status=[0, 0, 0, 0, 1, 0, 2, 0, 1, 1, 0, 1]
+STEP 6: Reject edge 10 (Docks-Air, weight 10)
+STATE 6: accepted=[8, 11, 9, 4] weight=17 components=3 status=[0, 0, 0, 0, 1, 0, 2, 0, 1, 1, 2, 1]
+STEP 7: Reject edge 7 (Park-Docks, weight 11)
+STATE 7: accepted=[8, 11, 9, 4] weight=17 components=3 status=[0, 0, 0, 0, 1, 0, 2, 2, 1, 1, 2, 1]
+STEP 8: Accept edge 2 (Bank-Metro, weight 12)
+STATE 8: accepted=[8, 11, 9, 4, 2] weight=29 components=2 status=[0, 0, 1, 0, 1, 0, 2, 2, 1, 1, 2, 1]
+STEP 9: Accept edge 0 (Vault-Bank, weight 13)
+STATE 9: accepted=[8, 11, 9, 4, 2, 0] weight=42 components=1 status=[1, 0, 1, 0, 1, 0, 2, 2, 1, 1, 2, 1]
+STEP 10: Reject edge 3 (Bank-Park, weight 14)
+STATE 10: accepted=[8, 11, 9, 4, 2, 0] weight=42 components=1 status=[1, 0, 1, 2, 1, 0, 2, 2, 1, 1, 2, 1]
+STEP 11: Reject edge 5 (Bank-Mall, weight 15)
+STATE 11: accepted=[8, 11, 9, 4, 2, 0] weight=42 components=1 status=[1, 0, 1, 2, 1, 2, 2, 2, 1, 1, 2, 1]
+STEP 12: Reject edge 1 (Vault-Metro, weight 19)
+STATE 12: accepted=[8, 11, 9, 4, 2, 0] weight=42 components=1 status=[1, 2, 1, 2, 1, 2, 2, 2, 1, 1, 2, 1]
 
 ### FINAL OUTPUT
 
 ```text
-edges=[2, 1, 6, 8, 3]
-weight=13
+edges=[8, 11, 9, 4, 2, 0]
+weight=42
 spanning=true
 
 ```
@@ -548,13 +612,12 @@ spanning=true
 
 ```text
 [PASS] MST graph is undirected
-[PASS] graph is non-empty
 [PASS] MST edges are valid and unique
-[PASS] MST has V-1 edges
+[PASS] forest has V-components edges
 [PASS] reported MST weight matches selected edges
-[PASS] MST edges form a connected acyclic tree
-[PASS] input graph is connected
-[PASS] MST weight is minimum by exhaustive edge subsets - minimum 13, candidate 13
+[PASS] selected edges form a spanning forest
+[PASS] graph is within the 16-edge brute-force bound
+[PASS] forest weight is minimum by exhaustive edge subsets - minimum 42, candidate 42
 ```
 
 ## Prim
@@ -563,45 +626,47 @@ spanning=true
 
 ```text
 Input: Start at Vault (vertex 0)
-Vertices (6):
+Vertices (7):
   0: Vault
   1: Bank
-  2: Market
-  3: Metro
+  2: Metro
+  3: Park
   4: Mall
-  5: Airfield
-Edges (11):
-  0: Vault -- Bank, weight=4, capacity=0
-  1: Vault -- Market, weight=2, capacity=0
-  2: Bank -- Market, weight=1, capacity=0
-  3: Bank -- Metro, weight=5, capacity=0
-  4: Market -- Metro, weight=8, capacity=0
-  5: Market -- Mall, weight=10, capacity=0
-  6: Metro -- Mall, weight=2, capacity=0
-  7: Metro -- Airfield, weight=6, capacity=0
-  8: Mall -- Airfield, weight=3, capacity=0
-  9: Bank -- Airfield, weight=11, capacity=0
-  10: Vault -- Metro, weight=5, capacity=0
+  5: Docks
+  6: Air
+Edges (10):
+  0: Vault -- Bank, weight=11, capacity=0
+  1: Vault -- Metro, weight=18, capacity=0
+  2: Bank -- Metro, weight=4, capacity=0
+  3: Bank -- Park, weight=7, capacity=0
+  4: Metro -- Park, weight=9, capacity=0
+  5: Park -- Mall, weight=5, capacity=0
+  6: Park -- Docks, weight=2, capacity=0
+  7: Mall -- Air, weight=14, capacity=0
+  8: Docks -- Air, weight=8, capacity=0
+  9: Park -- Air, weight=20, capacity=0
 ```
 
 STEP 0: Start Prim at Vault
-STATE 0: tree=[] weight=0 inTree=[1, 0, 0, 0, 0, 0] frontier=[1, 0, 10]
-STEP 1: Add edge 1 (Vault-Market, weight 2)
-STATE 1: tree=[1] weight=2 inTree=[1, 0, 1, 0, 0, 0] frontier=[2, 0, 10, 4, 5]
-STEP 2: Add edge 2 (Bank-Market, weight 1)
-STATE 2: tree=[1, 2] weight=3 inTree=[1, 1, 1, 0, 0, 0] frontier=[3, 10, 4, 5, 9]
-STEP 3: Add edge 3 (Bank-Metro, weight 5)
-STATE 3: tree=[1, 2, 3] weight=8 inTree=[1, 1, 1, 1, 0, 0] frontier=[6, 7, 5, 9]
-STEP 4: Add edge 6 (Metro-Mall, weight 2)
-STATE 4: tree=[1, 2, 3, 6] weight=10 inTree=[1, 1, 1, 1, 1, 0] frontier=[8, 7, 9]
-STEP 5: Add edge 8 (Mall-Airfield, weight 3)
-STATE 5: tree=[1, 2, 3, 6, 8] weight=13 inTree=[1, 1, 1, 1, 1, 1] frontier=[]
+STATE 0: tree=[] weight=0 inTree=[1, 0, 0, 0, 0, 0, 0] frontier=[0, 1]
+STEP 1: Add edge 0 (Vault-Bank, weight 11)
+STATE 1: tree=[0] weight=11 inTree=[1, 1, 0, 0, 0, 0, 0] frontier=[2, 3, 1]
+STEP 2: Add edge 2 (Bank-Metro, weight 4)
+STATE 2: tree=[0, 2] weight=15 inTree=[1, 1, 1, 0, 0, 0, 0] frontier=[3, 4]
+STEP 3: Add edge 3 (Bank-Park, weight 7)
+STATE 3: tree=[0, 2, 3] weight=22 inTree=[1, 1, 1, 1, 0, 0, 0] frontier=[6, 5, 9]
+STEP 4: Add edge 6 (Park-Docks, weight 2)
+STATE 4: tree=[0, 2, 3, 6] weight=24 inTree=[1, 1, 1, 1, 0, 1, 0] frontier=[5, 8, 9]
+STEP 5: Add edge 5 (Park-Mall, weight 5)
+STATE 5: tree=[0, 2, 3, 6, 5] weight=29 inTree=[1, 1, 1, 1, 1, 1, 0] frontier=[8, 7, 9]
+STEP 6: Add edge 8 (Docks-Air, weight 8)
+STATE 6: tree=[0, 2, 3, 6, 5, 8] weight=37 inTree=[1, 1, 1, 1, 1, 1, 1] frontier=[]
 
 ### FINAL OUTPUT
 
 ```text
-edges=[1, 2, 3, 6, 8]
-weight=13
+edges=[0, 2, 3, 6, 5, 8]
+weight=37
 spanning=true
 
 ```
@@ -609,13 +674,12 @@ spanning=true
 
 ```text
 [PASS] MST graph is undirected
-[PASS] graph is non-empty
 [PASS] MST edges are valid and unique
-[PASS] MST has V-1 edges
+[PASS] forest has V-components edges
 [PASS] reported MST weight matches selected edges
-[PASS] MST edges form a connected acyclic tree
-[PASS] input graph is connected
-[PASS] MST weight is minimum by exhaustive edge subsets - minimum 13, candidate 13
+[PASS] selected edges form a spanning forest
+[PASS] graph is within the 16-edge brute-force bound
+[PASS] forest weight is minimum by exhaustive edge subsets - minimum 37, candidate 37
 ```
 
 ## Kahn topological sort - DAG
@@ -889,4 +953,7 @@ cutCapacity=5
 [PASS] flow conservation and value hold
 [PASS] reported cut separates source and sink
 [PASS] maximum-flow value equals reported cut capacity - flow 5, cut 5
+[PASS] flow network is within the 12-vertex brute-force bound
+[PASS] flow value equals brute-force minimum cut - flow 5, minimum cut 5
 ```
+

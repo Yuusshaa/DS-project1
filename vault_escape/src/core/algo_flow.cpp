@@ -35,10 +35,13 @@ bool residualLess(const ResidualArc& left, const ResidualArc& right) {
     if (left.to != right.to) {
         return left.to < right.to;
     }
+    if (left.edgeId != right.edgeId) {
+        return left.edgeId < right.edgeId;
+    }
     if (directionOrder(left.direction) != directionOrder(right.direction)) {
         return directionOrder(left.direction) < directionOrder(right.direction);
     }
-    return left.edgeId < right.edgeId;
+    return false;
 }
 
 Vec<ResidualArc> residualArcsFrom(const Graph& graph, const IntList& flow,

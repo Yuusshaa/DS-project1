@@ -34,12 +34,12 @@ static void testExpectedOutputs(TestKit& tests) {
     tests.check("Expected lookup contains level 2.1 cost",
                 expectedInt("2.1.cost", expectedCost));
     tests.checkEqInt("Level 2.1 shortest route cost", expectedCost,
-                     runDijkstra(fastest, 0).dist[4]);
+                     runDijkstra(fastest, 0).dist[6]);
     tests.check("Expected lookup contains level 2.1 path",
                 expectedList("2.1.path", expectedPath));
     DijkstraResult shortest = runDijkstra(fastest, 0);
     IntList actualPath;
-    int vertex = 4;
+    int vertex = 6;
     while (vertex != NONE) {
         actualPath.push(vertex);
         if (vertex == 0) {

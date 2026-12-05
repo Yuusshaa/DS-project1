@@ -105,6 +105,10 @@ bool Level22Controller::decide(bool relax) {
 }
 
 void Level22Controller::clickVertex(int) {
+    if (!isPlaying()) {
+        return;
+    }
+    registerMistake("Inspect the highlighted arc using an action or edge click.");
 }
 
 void Level22Controller::clickEdge(int e) {
@@ -152,8 +156,7 @@ bool Level22Controller::autoStep(bool) {
         if (round_ != 1) {
             return false;
         }
-        startRound(2);
-        message_ = "Detection pass ready. Inspect each reachable arc.";
+        pressAction(ACT_NEXT_ROUND);
         return true;
     }
     return decide(machine_.nextArcWouldRelax());
@@ -241,8 +244,17 @@ const Graph& Level22Controller::graph() const {
 }
 
 std::string Level22Controller::referenceAnswer() const {
-    return "Round 1 distances: [0, 2, 4, 5, 10, INF, INF]. "
-           "Round 2 contains the reachable cycle Bank -> Market -> Docks -> Bank.";
+    BellmanFordResult roundOne = runBellmanFord(buildGraph22(1), 0);
+    std::string answer = fmt("Round 1 distances: %s. ",
+                             intListToString(roundOne.dist).c_str());
+    IntList cycle = machine_.negativeCycle();
+    if (!cycle.empty()) {
+        answer += fmt("Round 2 reachable cycle: %s.",
+                      labelListToString(graph_, cycle).c_str());
+    } else {
+        answer += "Round 2 detection pass is in progress.";
+    }
+    return answer;
 }
 
 ValidationReport Level22Controller::finalValidation() const {
