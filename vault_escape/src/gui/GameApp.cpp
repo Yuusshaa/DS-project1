@@ -7,9 +7,12 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <cstddef>
 #include <cstdlib>
 #include <sstream>
 #include <stdexcept>
+#include <string>
+#include <vector>
 
 namespace {
 
@@ -46,9 +49,11 @@ const Rectangle MAP_BACK_BUTTON = {20.0f, 18.0f, 130.0f, 54.0f};
 const Rectangle MAP_LAUNCH_BUTTON = {936.0f, 686.0f, 322.0f, 62.0f};
 const Rectangle BRIEFING_BACK_BUTTON = {22.0f, 704.0f, 260.0f, 62.0f};
 const Rectangle BRIEFING_LAUNCH_BUTTON = {936.0f, 704.0f, 322.0f, 62.0f};
+const Rectangle BRIEFING_TOP_BACK_BUTTON = {20.0f, 20.0f, 132.0f, 54.0f};
 const Rectangle RESULT_MAP_BUTTON = {20.0f, 710.0f, 300.0f, 58.0f};
 const Rectangle RESULT_RETRY_BUTTON = {490.0f, 710.0f, 300.0f, 58.0f};
 const Rectangle RESULT_NEXT_BUTTON = {936.0f, 710.0f, 322.0f, 58.0f};
+const Rectangle RESULT_TOP_BACK_BUTTON = {20.0f, 18.0f, 126.0f, 54.0f};
 const Rectangle LEVEL_BACK_BUTTON = {20.0f, 18.0f, 126.0f, 54.0f};
 const Rectangle LEVEL_GUIDE_BUTTON = {158.0f, 18.0f, 112.0f, 54.0f};
 const Rectangle LEVEL_RUN_BUTTON = {20.0f, 718.0f, 142.0f, 46.0f};
@@ -73,6 +78,7 @@ const Rectangle SANDBOX_BALANCE_BUTTON = {694.0f, 710.0f, 244.0f, 54.0f};
 const Rectangle SANDBOX_STEP_BUTTON = {950.0f, 710.0f, 308.0f, 54.0f};
 const Rectangle SANDBOX_DATA_FIELD = {62.0f, 224.0f, 276.0f, 36.0f};
 const Rectangle SANDBOX_VALUE_FIELD = {62.0f, 286.0f, 276.0f, 34.0f};
+const Rectangle SANDBOX_HEAP_PANEL = {405.0f, 112.0f, 850.0f, 490.0f};
 const Rectangle AVL_BACK_BUTTON = {20.0f, 18.0f, 122.0f, 52.0f};
 const Rectangle AVL_DATA_FIELD = {42.0f, 214.0f, 300.0f, 42.0f};
 const Rectangle AVL_LOAD_BUTTON = {42.0f, 278.0f, 300.0f, 44.0f};
@@ -172,7 +178,7 @@ float drawWrapped(const GameFont& font, const std::string& text, float x,
 }
 
 bool parseNonNegativeInt(const char* text, int& value) {
-    if (text == 0 || text[0] == '\0') {
+    if (text == 0 || !std::isdigit(static_cast<unsigned char>(text[0]))) {
         return false;
     }
     char* end = 0;
@@ -1122,7 +1128,7 @@ void GameApp::handleSandboxClick(Vector2 mouse) {
             sandboxBuildHeap();
         }
     } else {
-        const Rectangle heapPanel = {405.0f, 120.0f, 850.0f, 486.0f};
+        const Rectangle heapPanel = SANDBOX_HEAP_PANEL;
         for (int i = 0; i < static_cast<int>(sandboxHeap_.size()); ++i) {
             if (CheckCollisionPointCircle(mouse, heapNodeCenter(i, heapPanel),
                                           24.0f)) {
@@ -1194,6 +1200,12 @@ void GameApp::update(float dt) {
 }
 
 void GameApp::handleInput() {
+    const bool typing = (screen_ == AVL_LAB && avlDataFocused_) ||
+        (screen_ == SANDBOX && (sandboxDataFocused_ || sandboxValueFocused_));
+    if (!typing) {
+        while (GetCharPressed() > 0) {
+        }
+    }
     if (IsKeyPressed(KEY_F11)) {
         ToggleFullscreen();
     }
@@ -1402,7 +1414,7 @@ void GameApp::handleContextKey() {
 }
 
 Rectangle GameApp::contextualButtonRect(int index) const {
-    const int count = std::max(1, scene_.buttons.size());
+    const int count = std::max(1, static_cast<int>(scene_.buttons.size()));
     const float gap = 12.0f;
     const float width = (1240.0f - gap * static_cast<float>(count - 1)) /
                         static_cast<float>(count);
@@ -1500,7 +1512,8 @@ void GameApp::handleLevelClick(Vector2 mouse) {
         return;
     }
     if (briefing_) {
-        if (inside(mouse, BRIEFING_BACK_BUTTON)) {
+        if (inside(mouse, BRIEFING_BACK_BUTTON) ||
+            inside(mouse, BRIEFING_TOP_BACK_BUTTON)) {
             briefing_ = false;
             screen_ = MAP;
         } else if (inside(mouse, BRIEFING_LAUNCH_BUTTON)) {
@@ -1569,7 +1582,8 @@ void GameApp::handleResultClick(Vector2 mouse) {
     } else if (inside(mouse, RESULT_NEXT_BUTTON) &&
                currentLevel_ + 1 < LevelManager::levelCount()) {
         startLevel(currentLevel_ + 1, true);
-    } else if (inside(mouse, RESULT_MAP_BUTTON)) {
+    } else if (inside(mouse, RESULT_MAP_BUTTON) ||
+               inside(mouse, RESULT_TOP_BACK_BUTTON)) {
         screen_ = MAP;
     }
 }
@@ -1715,10 +1729,10 @@ void GameApp::drawMenuBackground() const {
     DrawRectangleGradientV(0, 0, 1280, 800, BG_DARK, BG_TEAL_MID);
     DrawRectangleGradientV(0, 170, 1280, 345,
                            Color{7, 27, 38, 255}, Color{5, 13, 18, 255});
-    DrawCircleGradient(846, 390, 430.0f,
+    DrawCircleGradient(Vector2{846.0f, 390.0f}, 430.0f,
                        Fade(Color{0, 132, 165, 255}, 0.17f),
                        Fade(Color{0, 50, 72, 255}, 0.0f));
-    DrawCircleGradient(495, 416, 330.0f,
+    DrawCircleGradient(Vector2{495.0f, 416.0f}, 330.0f,
                        Fade(Color{191, 102, 57, 255}, 0.075f),
                        Fade(Color{44, 44, 46, 255}, 0.0f));
 
@@ -1783,12 +1797,12 @@ void GameApp::drawMenuBackground() const {
                Fade(Color{7, 12, 16, 255}, 0.94f));
     DrawLineEx(Vector2{1215.0f, 199.0f}, Vector2{1268.0f, 526.0f}, 2.0f,
                Fade(COLOR_CYAN, 0.28f));
-    DrawTriangle(Vector2{0.0f, 502.0f}, Vector2{730.0f, 493.0f},
-                 Vector2{1280.0f, 530.0f}, Fade(Color{7, 11, 13, 255}, 0.97f));
     DrawTriangle(Vector2{0.0f, 502.0f}, Vector2{1280.0f, 530.0f},
-                 Vector2{1280.0f, 800.0f}, Fade(Color{7, 11, 13, 255}, 0.98f));
+                 Vector2{730.0f, 493.0f}, Fade(Color{7, 11, 13, 255}, 0.97f));
     DrawTriangle(Vector2{0.0f, 502.0f}, Vector2{1280.0f, 800.0f},
-                 Vector2{0.0f, 800.0f}, Fade(Color{7, 11, 13, 255}, 0.98f));
+                 Vector2{1280.0f, 530.0f}, Fade(Color{7, 11, 13, 255}, 0.98f));
+    DrawTriangle(Vector2{0.0f, 502.0f}, Vector2{0.0f, 800.0f},
+                 Vector2{1280.0f, 800.0f}, Fade(Color{7, 11, 13, 255}, 0.98f));
     DrawLineEx(Vector2{0.0f, 502.0f}, Vector2{1280.0f, 530.0f}, 2.0f,
                Fade(COLOR_CYAN, 0.45f));
 
@@ -2396,8 +2410,8 @@ void GameApp::drawLegacyInstructions() {
                    Vector2{216.0f, arrowY + 10.0f}, 2.0f,
                    Fade(i == 0 ? COLOR_CYAN : COLOR_GOLD, 0.8f));
         DrawTriangle(Vector2{216.0f, arrowY + 14.0f},
-                     Vector2{211.0f, arrowY + 8.0f},
                      Vector2{221.0f, arrowY + 8.0f},
+                     Vector2{211.0f, arrowY + 8.0f},
                      i == 0 ? COLOR_CYAN : COLOR_GOLD);
     }
 
@@ -2912,7 +2926,7 @@ void GameApp::drawBriefing() {
                2.0f, Color{103, 116, 111, 255});
     DrawLineEx(Vector2{0.0f, 100.0f}, Vector2{1280.0f, 100.0f},
                1.0f, Fade(COLOR_GOLD, 0.34f));
-    const Rectangle back = {20.0f, 20.0f, 132.0f, 54.0f};
+    const Rectangle back = BRIEFING_TOP_BACK_BUTTON;
     ui_.drawButton(back, "MAP", true, inside(ui_.canvasMouse(), back),
                    "ESC", font_);
     font_.drawHeadingText("MISSION BRIEFING", 184.0f, 28.0f, 29.0f,
@@ -3019,7 +3033,7 @@ void GameApp::drawResult() {
                            Color{10, 17, 20, 255});
     DrawLineEx(Vector2{0.0f, 96.0f}, Vector2{1280.0f, 96.0f},
                2.0f, Color{103, 116, 111, 255});
-    const Rectangle back = {20.0f, 18.0f, 126.0f, 54.0f};
+    const Rectangle back = RESULT_TOP_BACK_BUTTON;
     ui_.drawButton(back, "MAP", true, inside(ui_.canvasMouse(), back),
                    "ESC", font_);
     const std::string header = "MISSION " + info.id + ": " +
@@ -3521,7 +3535,7 @@ void GameApp::drawSandbox() {
         UiKit::tealColor(), 0.3f);
 
     const Rectangle controls = {20.0f, 112.0f, 360.0f, 550.0f};
-    const Rectangle heapPanel = {405.0f, 112.0f, 850.0f, 490.0f};
+    const Rectangle heapPanel = SANDBOX_HEAP_PANEL;
     const auto drawFrame = [](Rectangle rect, Color accent) {
         DrawRectangleRounded(
             Rectangle{rect.x + 4.0f, rect.y + 6.0f, rect.width, rect.height},
