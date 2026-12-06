@@ -1,10 +1,11 @@
 # Vault Heist: The Escape Network
 
-Vault Heist is a C++17 graph-algorithms game for Design and Analysis of
-Algorithms. Across five acts and ten missions, players inspect graph data,
-make algorithm decisions, and watch each step reflected in the map and state
-panel. The graph engine, algorithms, levels, scoring, and validation are
-independent of Raylib; Raylib is used by the GUI only.
+Vault Heist is a C++17 educational game for Design and Analysis of Algorithms.
+Its ten-mission graph campaign is joined by interactive BST survival, an AVL
+rotation lab, and a max-heap sandbox. Players inspect structures, make
+algorithm decisions, and see each step reflected in the game UI. The graph
+engine, algorithms, levels, scoring, and validation are independent of Raylib;
+Raylib is used by the GUI only.
 
 ## Requirements
 
@@ -70,18 +71,26 @@ python docs/build_report_pdf.py
 ```
 
 The game stores campaign progress in `campaign_progress.dat` in its working
-directory. It does not load bundled images or fonts; the GUI uses a system font
-with a default-font fallback and draws the interface itself.
+directory. The GUI loads its bundled screen artwork and Orbitron heading font;
+body and monospace fonts use installed system fonts with a default-font fallback.
 
 ## Controls
 
 - Mouse: choose a campaign card; click graph vertices and edges; click enabled
   contextual buttons.
 - `Enter`: advance from a level briefing (and open the map from the main menu).
+- Main menu: `C` opens Campaign, `E` Survival, `S` Sandbox, `A` AVL Rotation
+  Lab, and `H` How to Play.
 - `Space`: perform one assisted Step; while Run is playing, pause or resume it.
 - `G`: start animated Run.
 - `Esc`: leave a level for the map; from the map, result, or instructions,
-  return to the menu.
+  tree labs, or the sandbox, return to the menu.
+- Endless Survival: use Left/Right to choose a BST branch, Enter to confirm,
+  and `P` to pause. Each operation has a deadline and mistakes consume lives.
+- AVL Rotation Lab: enter unique comma-separated keys, load the sequence, and
+  press Enter to insert each key or apply the indicated LL/RR/LR/RL rotation.
+- Sandbox Lab: edit the comma-separated data or key fields, then build, insert,
+  extract, heapify, undo, redo, or reset. Click heap nodes to select them.
 - `F12`: save `vault_escape_screenshot.png` in the working directory.
 - Run, Step, Restart, speed, and Menu are always visible in the level controls.
   The contextual buttons below are shown only when their action applies.
@@ -161,12 +170,17 @@ Only 2.1 is a route-scoring mission.
 |-- README.md                        Setup, controls, gameplay, and project map
 |-- build.bat                        Windows game build script
 |-- run.bat                          Windows build-and-run wrapper
+|-- assets/
+|   |-- fonts/                       Bundled Orbitron display font and license
+|   `-- images/                      Menu, manual, campaign, briefing, gameplay, results, and lab artwork
 |-- .vscode/
 |   |-- launch.json                  VS Code debugger launch configuration
 |   |-- settings.json                Editor and Code Runner settings
 |   `-- tasks.json                   VS Code build task
 |-- src/
 |   |-- core/
+|   |   |-- avltree.cpp              Interactive AVL rotation operations
+|   |   |-- avltree.h                AVL node and rotation interface
 |   |   |-- algo_cuts.cpp            Iterative low-link bridge/AP algorithm
 |   |   |-- algo_flow.cpp            Edmonds-Karp residual-flow algorithm
 |   |   |-- algo_mst.cpp             Kruskal, Prim, and Union-Find
@@ -228,7 +242,7 @@ Only 2.1 is a route-scoring mission.
 |   |-- gui/
 |   |   |-- GameApp.cpp               Screens, input routing, and campaign loop
 |   |   |-- GameApp.h                 Main application interface
-|   |   |-- GameFont.cpp              System-font loading implementation
+|   |   |-- GameFont.cpp              Bundled and system-font loading implementation
 |   |   |-- GameFont.h                System-font and fallback interface
 |   |   |-- Renderer.cpp              Graph and algorithm-state drawing
 |   |   |-- Renderer.h                Graph renderer interface
@@ -238,6 +252,7 @@ Only 2.1 is a route-scoring mission.
 |   |   |-- UiKit.h                   Shared GUI helpers and canvas interface
 |   |   `-- main.cpp                  Window startup and screenshot CLI
 |-- tests/
+|   |-- test_avl.cpp                 AVL rotation and balance checks
 |   |-- test_bots.cpp                 Perfect, assisted, mistake, and fuzz gates
 |   |-- test_campaign_a.cpp           Campaign and progression integration
 |   |-- test_containers.cpp           Vec, Queue, and heap checks

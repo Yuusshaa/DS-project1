@@ -13,7 +13,7 @@ bool UiKit::initialize() {
     canvas_ = LoadRenderTexture(CANVAS_WIDTH, CANVAS_HEIGHT);
     ready_ = canvas_.id != 0;
     if (ready_) {
-        SetTextureFilter(canvas_.texture, TEXTURE_FILTER_BILINEAR);
+        SetTextureFilter(canvas_.texture, TEXTURE_FILTER_POINT);
     }
     return ready_;
 }
@@ -92,7 +92,8 @@ void UiKit::drawPanel(Rectangle rect, const std::string& title,
                       const GameFont& font) const {
     DrawRectangleRounded(rect, 0.025f, 8, panelColor());
     DrawRectangleRoundedLines(rect, 0.025f, 8, borderColor());
-    font.drawText(title, rect.x + 14.0f, rect.y + 12.0f, 20.0f, goldColor());
+    font.drawText(fitText(title, rect.width - 28.0f, 20.0f, font),
+                  rect.x + 14.0f, rect.y + 12.0f, 20.0f, goldColor());
 }
 
 void UiKit::drawButton(Rectangle rect, const std::string& label, bool enabled,
@@ -106,13 +107,24 @@ void UiKit::drawButton(Rectangle rect, const std::string& label, bool enabled,
     }
     DrawRectangleRounded(rect, 0.16f, 8, fill);
     DrawRectangleRoundedLines(rect, 0.16f, 8, border);
+    const bool compact = rect.height < 44.0f;
+    const float labelSize = compact ? 14.0f : 17.0f;
+    const float keySize = compact ? 12.0f : 13.0f;
+    const float labelX = rect.x + 14.0f;
+    const float keyWidth = key.empty() ? 0.0f : font.measureText(key, keySize);
+    const float labelWidth = rect.width - 30.0f -
+        (key.empty() ? 0.0f : keyWidth + 14.0f);
     Color labelColor = enabled ? textColor() : mutedColor();
-    font.drawText(fitText(label, rect.width - 22.0f, 17.0f, font),
-                  rect.x + 12.0f, rect.y + 9.0f, 17.0f, labelColor);
+    const float labelY = compact
+        ? rect.y + (rect.height - labelSize) * 0.5f : rect.y + 9.0f;
+    font.drawText(fitText(label, labelWidth, labelSize, font),
+                  labelX, labelY, labelSize, labelColor);
     if (!key.empty()) {
-        float keyWidth = font.measureText(key, 13.0f);
-        font.drawText(key, rect.x + rect.width - keyWidth - 10.0f,
-                      rect.y + rect.height - 19.0f, 13.0f,
+        const float keyY = compact
+            ? rect.y + (rect.height - keySize) * 0.5f
+            : rect.y + rect.height - 19.0f;
+        font.drawText(key, rect.x + rect.width - keyWidth - 12.0f,
+                      keyY, keySize,
                       enabled ? tealColor() : mutedColor());
     }
 }
@@ -136,8 +148,9 @@ void UiKit::drawHeatMeter(Rectangle rect, int heat, int capacity,
     if (fill.width > 0.0f) {
         DrawRectangleRounded(fill, 0.12f, 8, Fade(color, 0.75f));
     }
-    font.drawText(std::to_string(heat) + " / " + std::to_string(capacity) +
-                  " heat", rect.x + 8.0f,
+    font.drawText(fitText(std::to_string(heat) + " / " +
+                  std::to_string(capacity) + " heat", rect.width - 16.0f,
+                  14.0f, font), rect.x + 8.0f,
                   rect.y + 6.0f, 14.0f, textColor());
 }
 

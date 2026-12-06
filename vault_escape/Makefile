@@ -33,7 +33,7 @@ endif
 CORE_SOURCES := $(wildcard src/core/*.cpp)
 LEVEL_SOURCES := $(wildcard src/core/levels/*.cpp)
 ALL_SOURCES := $(CORE_SOURCES) $(LEVEL_SOURCES)
-TEST_SOURCES := tests/test_containers.cpp tests/test_traversal.cpp tests/test_paths.cpp \
+TEST_SOURCES := tests/test_avl.cpp tests/test_containers.cpp tests/test_traversal.cpp tests/test_paths.cpp \
 	tests/test_mst.cpp tests/test_order.cpp tests/test_cuts.cpp tests/test_flow.cpp \
 	tests/test_validator.cpp tests/test_random.cpp tests/test_campaign_a.cpp \
 	tests/test_score.cpp tests/test_levels.cpp tests/test_bots.cpp

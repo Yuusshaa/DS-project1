@@ -146,9 +146,9 @@ float StatePanel::drawTableBlock(const PanelBlock& block, float x, float y,
             } else if (!header) {
                 cell = stripStylePrefix(cell, color);
             }
-            font_.drawText(ui_.fitText(cell, columnWidth - 4.0f, 11.0f, font_),
+            font_.drawText(ui_.fitText(cell, columnWidth - 6.0f, 12.0f, font_),
                            x + static_cast<float>(column) * columnWidth + 2.0f,
-                           y + 2.0f, 11.0f, color);
+                           y + 2.0f, 12.0f, color);
         }
         y += rowHeight;
     }
@@ -165,24 +165,24 @@ float StatePanel::drawChipsBlock(const PanelBlock& block, float x, float y,
     int chipCount = 0;
     for (int c = 0; c < block.cells.size(); ++c) {
         std::string text = block.cells[c];
-        float chipWidth = font_.measureText(text, 11.0f) + 16.0f;
+        float chipWidth = font_.measureText(text, 12.0f) + 18.0f;
         if (chipWidth > width) {
-            text = ui_.fitText(text, width - 14.0f, 11.0f, font_);
+            text = ui_.fitText(text, width - 16.0f, 12.0f, font_);
             chipWidth = width;
         }
         if (chipX > x && chipX + chipWidth > x + width) {
             chipX = x;
             y += rowHeight;
         }
-        Rectangle chip = Rectangle{chipX, y, chipWidth, 20.0f};
+        Rectangle chip = Rectangle{chipX, y, chipWidth, 22.0f};
         DrawRectangleRounded(chip, 0.45f, 6, UiKit::darkPanelColor());
         DrawRectangleRoundedLines(chip, 0.45f, 6, UiKit::borderColor());
-        font_.drawText(text, chipX + 8.0f, y + 4.0f, 11.0f, UiKit::tealColor());
+        font_.drawText(text, chipX + 9.0f, y + 5.0f, 12.0f, UiKit::tealColor());
         chipX += chipWidth + 5.0f;
         ++chipCount;
     }
     if (chipCount == 0) {
-        font_.drawText("-", x, y, 11.0f, UiKit::mutedColor());
+        font_.drawText("-", x, y, 12.0f, UiKit::mutedColor());
         y += rowHeight;
     } else {
         y += rowHeight;
@@ -197,11 +197,11 @@ float StatePanel::drawLogBlock(const PanelBlock& block, float x, float y,
     y += 19.0f;
     int start = block.cells.size() > 6 ? block.cells.size() - 6 : 0;
     for (int i = start; i < block.cells.size(); ++i) {
-        std::string line = ui_.fitText(block.cells[i], width, 11.0f, font_);
+        std::string line = ui_.fitText(block.cells[i], width, 12.0f, font_);
         Color color = i == block.cells.size() - 1 ? UiKit::tealColor()
                                                   : UiKit::mutedColor();
-        font_.drawText(line, x, y, 11.0f, color);
-        y += 15.0f;
+        font_.drawText(line, x, y, 12.0f, color);
+        y += 16.0f;
     }
     return y - startY;
 }

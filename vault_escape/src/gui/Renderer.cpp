@@ -165,8 +165,10 @@ Vector2 Renderer::vertexCenter(const Graph& graph, Rectangle panel,
 void Renderer::drawGraph(Rectangle panel, const Graph& graph,
                          const Scene& scene) const {
     ui_.drawPanel(panel, "CITY MAP", font_);
-    drawLegend(Rectangle{panel.x + 124.0f, panel.y + 9.0f,
-                         panel.width - 136.0f, 28.0f});
+    if (panel.width >= 600.0f) {
+        drawLegend(Rectangle{panel.x + 124.0f, panel.y + 9.0f,
+                             panel.width - 136.0f, 28.0f});
+    }
     bool weighted = false;
     for (int e = 0; e < graph.edgeCount(); ++e) {
         if (graph.edge(e).weight != 1) {
@@ -318,7 +320,7 @@ void Renderer::drawLegend(Rectangle rect) const {
         } else if (styles[i] == ST_DIM) {
             DrawCircleV(center, 4.0f, Fade(styleColor(styles[i]), 0.4f));
         }
-        font_.drawText(labels[i], x + 17.0f, rect.y + 4.0f, 10.0f,
+        font_.drawText(labels[i], x + 17.0f, rect.y + 4.0f, 12.0f,
                        UiKit::mutedColor());
     }
 }

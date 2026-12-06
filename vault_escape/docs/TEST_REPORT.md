@@ -6,6 +6,7 @@ Generated from 1 TestKit log file(s).
 
 | Suite | Passed | Failed |
 | --- | ---: | ---: |
+| avl | 58 | 0 |
 | bots | 250 | 0 |
 | campaign-a | 42 | 0 |
 | containers | 173 | 0 |
@@ -20,8 +21,71 @@ Generated from 1 TestKit log file(s).
 | traversal | 59 | 0 |
 | validator | 80 | 0 |
 
-**Total:** 982 passed, 0 failed.
+**Total:** 1040 passed, 0 failed.
 
+
+## avl
+
+| Test | Expected | Actual | Result |
+| --- | --- | --- | --- |
+| empty tree is balanced | true | true | PASS |
+| empty tree has no root | true | true | PASS |
+| first insert succeeds | true | true | PASS |
+| duplicate insert rejected | true | true | PASS |
+| duplicate keeps one node | 1 | 1 | PASS |
+| insert rotation case key | true | true | PASS |
+| insert rotation case key | true | true | PASS |
+| insert rotation case key | true | true | PASS |
+| detect unbalanced ancestor | true | true | PASS |
+| classify rotation | true | true | PASS |
+| apply LL rotation | true | true | PASS |
+| balanced root value | 20 | 20 | PASS |
+| rotation preserves AVL balance | true | true | PASS |
+| rotation preserves node count | 3 | 3 | PASS |
+| insert rotation case key | true | true | PASS |
+| insert rotation case key | true | true | PASS |
+| insert rotation case key | true | true | PASS |
+| detect unbalanced ancestor | true | true | PASS |
+| classify rotation | true | true | PASS |
+| apply RR rotation | true | true | PASS |
+| balanced root value | 20 | 20 | PASS |
+| rotation preserves AVL balance | true | true | PASS |
+| rotation preserves node count | 3 | 3 | PASS |
+| insert rotation case key | true | true | PASS |
+| insert rotation case key | true | true | PASS |
+| insert rotation case key | true | true | PASS |
+| detect unbalanced ancestor | true | true | PASS |
+| classify rotation | true | true | PASS |
+| apply LR child rotation | true | true | PASS |
+| apply LR root rotation | true | true | PASS |
+| balanced root value | 20 | 20 | PASS |
+| rotation preserves AVL balance | true | true | PASS |
+| rotation preserves node count | 3 | 3 | PASS |
+| insert rotation case key | true | true | PASS |
+| insert rotation case key | true | true | PASS |
+| insert rotation case key | true | true | PASS |
+| detect unbalanced ancestor | true | true | PASS |
+| classify rotation | true | true | PASS |
+| apply RL child rotation | true | true | PASS |
+| apply RL root rotation | true | true | PASS |
+| balanced root value | 20 | 20 | PASS |
+| rotation preserves AVL balance | true | true | PASS |
+| rotation preserves node count | 3 | 3 | PASS |
+| insert subtree rotation key | true | true | PASS |
+| insert subtree rotation key | true | true | PASS |
+| insert subtree rotation key | true | true | PASS |
+| insert subtree rotation key | true | true | PASS |
+| insert subtree rotation key | true | true | PASS |
+| insert subtree rotation key | true | true | PASS |
+| insert subtree rotation key | true | true | PASS |
+| insert subtree rotation key | true | true | PASS |
+| insert subtree rotation key | true | true | PASS |
+| insert subtree rotation key | true | true | PASS |
+| rotate non-root subtree | true | true | PASS |
+| rotation leaves tree root unchanged | 50 | 50 | PASS |
+| subtree reattached beneath original parent | 20 | 20 | PASS |
+| rotation preserves transferred subtree | 25 | 25 | PASS |
+| non-root rotation preserves AVL balance | true | true | PASS |
 
 ## bots
 
