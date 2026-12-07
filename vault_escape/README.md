@@ -63,6 +63,8 @@ make RAYLIB_DIR=/path/to/raylib
 
 Generate all per-level screenshots with
 `bash tools/make_screenshots.sh` (Windows: `tools\make_screenshots.bat`).
+Generate UI screenshots for the menu, map, briefing, gameplay, and results at
+three window sizes with `vault_escape.exe --ui-shots build\ui-shots`.
 Generate the PDF report with:
 
 ```text
@@ -71,8 +73,12 @@ python docs/build_report_pdf.py
 ```
 
 The game stores campaign progress in `campaign_progress.dat` in its working
-directory. The GUI loads its bundled screen artwork and Orbitron heading font;
-body and monospace fonts use installed system fonts with a default-font fallback.
+directory. Gameplay prioritizes the current move and live data; open **Guide**
+for detailed explanations. The GUI uses Orbitron for headings, Oxanium for
+interface text, and JetBrains Mono for status labels. Chakra Petch remains a
+bundled fallback. If bundled fonts cannot be loaded, the font manager tries
+installed system fonts and then Raylib's default font. Font files and their SIL
+Open Font License texts are bundled in `assets/fonts/` and `data/fonts/`.
 
 ## Controls
 
@@ -83,8 +89,9 @@ body and monospace fonts use installed system fonts with a default-font fallback
   Lab, and `H` How to Play.
 - `Space`: perform one assisted Step; while Run is playing, pause or resume it.
 - `G`: start animated Run.
-- `Esc`: leave a level for the map; from the map, result, or instructions,
-  tree labs, or the sandbox, return to the menu.
+- `M`: return to the campaign map from gameplay, briefing, or results. If a
+  mission assigns `M` to an action, use the on-screen Map button instead.
+- `Esc`: return to the main menu; in the menu it closes an open settings panel.
 - Endless Survival: use Left/Right to choose a BST branch, Enter to confirm,
   and `P` to pause. Each operation has a deadline and mistakes consume lives.
 - AVL Rotation Lab: enter unique comma-separated keys, load the sequence, and
@@ -92,6 +99,7 @@ body and monospace fonts use installed system fonts with a default-font fallback
 - Sandbox Lab: edit the comma-separated data or key fields, then build, insert,
   extract, heapify, undo, redo, or reset. Click heap nodes to select them.
 - `F12`: save `vault_escape_screenshot.png` in the working directory.
+- `F3`: toggle UI layout bounds and overflow diagnostics.
 - Run, Step, Restart, speed, and Menu are always visible in the level controls.
   The contextual buttons below are shown only when their action applies.
 
@@ -171,8 +179,9 @@ Only 2.1 is a route-scoring mission.
 |-- build.bat                        Windows game build script
 |-- run.bat                          Windows build-and-run wrapper
 |-- assets/
-|   |-- fonts/                       Bundled Orbitron display font and license
 |   `-- images/                      Menu, manual, campaign, briefing, gameplay, results, and lab artwork
+|-- data/
+|   `-- fonts/                       Oxanium, Chakra Petch, JetBrains Mono, and OFL texts
 |-- .vscode/
 |   |-- launch.json                  VS Code debugger launch configuration
 |   |-- settings.json                Editor and Code Runner settings
@@ -330,24 +339,28 @@ completed state. Runtime outputs (`build/`, the executable, and
   behavior and every available desktop/window configuration should be verified
   on the target machine.
 - `--shot` advances bot actions rather than capturing arbitrary user input.
+- `--ui-shots <outDir>` captures five UI states at 1280x800, 1920x1080, and
+  1000x640 for layout review.
   Level 5.1's bot can finish its marking/submission in one call, so its
   "mid" screenshot may already show a completed state.
 
 ## Credits
 
+Team members: Yusha (i252620) and Hussain (i252067).
+
 DynArray idea and colour theme reused from Project 1.
 
 ## Packaging
 
-From the project directory, create the requested ZIP while omitting build
-outputs and Git metadata:
+From the project directory, create the requested ZIP while omitting generated
+build output, local campaign progress, and Git metadata:
 
 ```powershell
-Compress-Archive -Path (Get-ChildItem -Force | Where-Object { $_.Name -notin @('build', '.git', 'PROJECT2_i252620_I252067_SEB.zip') } | ForEach-Object { $_.FullName }) -DestinationPath PROJECT2_i252620_I252067_SEB.zip -Force
+Compress-Archive -Path (Get-ChildItem -Force | Where-Object { $_.Name -notin @('build', '.git', 'vault_escape.exe', 'campaign_progress.dat', 'PROJECT2_i252620_I252067_SEB.zip') } | ForEach-Object { $_.FullName }) -DestinationPath PROJECT2_i252620_I252067_SEB.zip -Force
 ```
 
 On Linux:
 
 ```sh
-zip -r PROJECT2_i252620_I252067_SEB.zip . -x 'build/*' '.git/*' 'PROJECT2_i252620_I252067_SEB.zip'
+zip -r PROJECT2_i252620_I252067_SEB.zip . -x 'build/*' '.git/*' 'vault_escape.exe' 'campaign_progress.dat' 'PROJECT2_i252620_I252067_SEB.zip'
 ```

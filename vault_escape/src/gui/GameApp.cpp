@@ -3,18 +3,86 @@
 #include "../core/constants.h"
 #include "../core/validator.h"
 
-#include <algorithm>
 #include <cctype>
 #include <cmath>
-#include <cstdio>
 #include <cstddef>
+#include <cstdio>
 #include <cstdlib>
 #include <sstream>
 #include <stdexcept>
-#include <string>
-#include <vector>
 
 namespace {
+
+template <typename T>
+T maxValue(T left, T right) {
+    return left > right ? left : right;
+}
+
+template <typename T>
+T minValue(T left, T right) {
+    return left < right ? left : right;
+}
+
+void siftUpMaxHeap(Vec<int>& values, int index) {
+    while (index > 0) {
+        const int parent = (index - 1) / 2;
+        if (values[parent] >= values[index]) {
+            return;
+        }
+        const int temporary = values[parent];
+        values[parent] = values[index];
+        values[index] = temporary;
+        index = parent;
+    }
+}
+
+void siftDownMaxHeap(Vec<int>& values, int index) {
+    while (true) {
+        const int left = index * 2 + 1;
+        if (left >= values.size()) {
+            return;
+        }
+        int largest = left;
+        const int right = left + 1;
+        if (right < values.size() && values[right] > values[left]) {
+            largest = right;
+        }
+        if (values[index] >= values[largest]) {
+            return;
+        }
+        const int temporary = values[index];
+        values[index] = values[largest];
+        values[largest] = temporary;
+        index = largest;
+    }
+}
+
+void buildMaxHeap(Vec<int>& values) {
+    for (int index = values.size() / 2 - 1; index >= 0; --index) {
+        siftDownMaxHeap(values, index);
+    }
+}
+
+int extractMax(Vec<int>& values) {
+    const int maximum = values[0];
+    const int last = values.pop();
+    if (!values.empty()) {
+        values[0] = last;
+        siftDownMaxHeap(values, 0);
+    }
+    return maximum;
+}
+
+void drawCircleGradient(int centerX, int centerY, float radius, Color inner,
+                        Color outer) {
+#if RAYLIB_VERSION_MAJOR >= 6
+    DrawCircleGradient(Vector2{static_cast<float>(centerX),
+                               static_cast<float>(centerY)},
+                       radius, inner, outer);
+#else
+    DrawCircleGradient(centerX, centerY, radius, inner, outer);
+#endif
+}
 
 const int MENU = 0;
 const int INSTRUCTIONS = 1;
@@ -43,8 +111,8 @@ const Rectangle MANUAL_TAB_RECTS[MANUAL_TAB_COUNT] = {
     {898.0f, 21.0f, 181.0f, 55.0f},
     {1088.0f, 21.0f, 182.0f, 55.0f}
 };
-const Rectangle MENU_UNDO_BUTTON = {84.0f, 702.0f, 137.0f, 42.0f};
-const Rectangle MENU_REDO_BUTTON = {235.0f, 702.0f, 137.0f, 42.0f};
+const Rectangle MENU_PREV_BUTTON = {84.0f, 702.0f, 137.0f, 42.0f};
+const Rectangle MENU_NEXT_BUTTON = {235.0f, 702.0f, 137.0f, 42.0f};
 const Rectangle MAP_BACK_BUTTON = {20.0f, 18.0f, 130.0f, 54.0f};
 const Rectangle MAP_LAUNCH_BUTTON = {936.0f, 686.0f, 322.0f, 62.0f};
 const Rectangle BRIEFING_BACK_BUTTON = {22.0f, 704.0f, 260.0f, 62.0f};
@@ -85,12 +153,12 @@ const Rectangle AVL_LOAD_BUTTON = {42.0f, 278.0f, 300.0f, 44.0f};
 const Rectangle AVL_ADVANCE_BUTTON = {20.0f, 710.0f, 440.0f, 54.0f};
 const Rectangle AVL_RESET_BUTTON = {472.0f, 710.0f, 220.0f, 54.0f};
 const char* SCREEN_ARTWORK_FILES[] = {
-    "mission_briefing_artwork.jpg",
-    "avl_gameplay_artwork.jpg",
-    "graph_gameplay_artwork.jpg",
-    "mission_results_artwork.jpg",
-    "endless_survival_artwork.jpg",
-    "sandbox_lab_artwork.jpg"
+    "mission_briefing_artwork.png",
+    "avl_gameplay_artwork.png",
+    "graph_gameplay_artwork.png",
+    "mission_results_artwork.png",
+    "endless_survival_artwork.png",
+    "sandbox_lab_artwork.png"
 };
 
 Rectangle menuButtonRect(int index) {
@@ -142,27 +210,27 @@ float drawWrapped(const GameFont& font, const std::string& text, float x,
     for (std::string::const_iterator it = text.begin(); it != text.end(); ++it) {
         char character = *it;
         if (character == '\n') {
-            font.drawText(line, x, y, size, color);
+            font.drawText(FR_UI, line, x, y, size, color);
             y += lineHeight;
             line.clear();
             continue;
         }
         std::string candidate = line + character;
         if (!line.empty() && character == ' ' &&
-            font.measureText(candidate, size) > width) {
-            font.drawText(line, x, y, size, color);
+            font.measureText(FR_UI, candidate, size) > width) {
+            font.drawText(FR_UI, line, x, y, size, color);
             y += lineHeight;
             line.clear();
-        } else if (!line.empty() && font.measureText(candidate, size) > width) {
+        } else if (!line.empty() && font.measureText(FR_UI, candidate, size) > width) {
             std::string::size_type split = line.find_last_of(' ');
             if (split != std::string::npos) {
                 std::string remainder = line.substr(split + 1);
                 line.erase(split);
-                font.drawText(line, x, y, size, color);
+                font.drawText(FR_UI, line, x, y, size, color);
                 y += lineHeight;
                 line = remainder + character;
             } else {
-                font.drawText(line, x, y, size, color);
+                font.drawText(FR_UI, line, x, y, size, color);
                 y += lineHeight;
                 line.assign(1, character);
             }
@@ -171,7 +239,7 @@ float drawWrapped(const GameFont& font, const std::string& text, float x,
         }
     }
     if (!line.empty()) {
-        font.drawText(line, x, y, size, color);
+        font.drawText(FR_UI, line, x, y, size, color);
         y += lineHeight;
     }
     return y;
@@ -191,7 +259,7 @@ bool parseNonNegativeInt(const char* text, int& value) {
 }
 
 std::string formatDuration(float seconds) {
-    int totalSeconds = std::max(0, static_cast<int>(seconds));
+    int totalSeconds = maxValue(0, static_cast<int>(seconds));
     char text[16];
     std::snprintf(text, sizeof(text), "%02d:%02d",
                   totalSeconds / 60, totalSeconds % 60);
@@ -226,17 +294,20 @@ GameApp::GameApp()
       speedIndex_(1),
       briefing_(false),
       runStarted_(false), completionRecorded_(false),
-      screenshotRequested_(false), shouldClose_(false),
+      screenshotRequested_(false), debugUi_(false), screenshotFailed_(false),
+      shouldClose_(false),
       completionElapsed_(0.0f), menuTime_(0.0f), menuNoticeTimer_(0.0f),
       menuNotice_(), menuFocus_(0), settingsOpen_(false),
       menuGridEnabled_(true), menuGlowEnabled_(true),
-      missionElapsed_(0.0f), survivalNodes_(), survivalRoot_(NONE),
+      missionElapsed_(0.0f), windowScreenshotPath_(),
+      windowScreenshotWidth_(0), windowScreenshotHeight_(0), survivalNodes_(),
+      survivalRoot_(NONE),
       survivalCursor_(NONE), survivalDirection_(0), survivalOperation_(0),
       survivalCandidate_(45), survivalLives_(3), survivalScore_(0),
       survivalOperations_(0), survivalSeed_(0x8F9A), survivalElapsed_(0.0f),
       survivalDeadline_(18.0f), survivalPaused_(false), survivalMessage_(),
       avlTree_(), avlSequence_(), avlNextValue_(0), avlPendingPivot_(NONE),
-      avlPendingRotation_(AvlRotation::None), avlRotationStage_(0),
+      avlPendingRotation_(AVL_ROTATION_NONE), avlRotationStage_(0),
       avlLastInserted_(NONE), avlOperations_(0), avlDataInput_("50,30,40"),
       avlMessage_(), avlDataFocused_(false),
       sandboxHeap_(), sandboxSorted_(), sandboxUndo_(), sandboxRedo_(),
@@ -330,10 +401,10 @@ bool GameApp::initialize() {
     }
     SetTextureFilter(manualBackdrop_, TEXTURE_FILTER_POINT);
     std::string campaignMapPath =
-        applicationDirectory + "assets/images/campaign_map_artwork.jpg";
+        applicationDirectory + "assets/images/campaign_map_artwork.png";
     if (!FileExists(campaignMapPath.c_str())) {
         campaignMapPath = applicationDirectory +
-            "../assets/images/campaign_map_artwork.jpg";
+            "../assets/images/campaign_map_artwork.png";
     }
     if (!FileExists(campaignMapPath.c_str())) {
         std::fprintf(stderr, "Unable to find campaign map artwork: %s\n",
@@ -369,13 +440,69 @@ bool GameApp::initialize() {
     }
     font_.load();
     progress_.load("campaign_progress.dat");
-    selectedLevel_ = std::min(progress_.nextLevel(),
+    selectedLevel_ = minValue(progress_.nextLevel(),
                               LevelManager::levelCount() - 1);
     animation_.setInterval(0.45f);
     return true;
 }
 
 int GameApp::run(int argc, char** argv) {
+    if (argc == 3 && std::string(argv[1]) == "--ui-shots") {
+        const std::string outputDirectory = argv[2];
+        if (outputDirectory.empty()) {
+            std::fprintf(stderr, "Usage: vault_escape --ui-shots <outDir>\n");
+            return 2;
+        }
+        if (!DirectoryExists(outputDirectory.c_str()) &&
+            MakeDirectory(outputDirectory.c_str()) != 0) {
+            std::fprintf(stderr, "Unable to create screenshot directory: %s\n",
+                         outputDirectory.c_str());
+            return 1;
+        }
+        std::string prefix = outputDirectory;
+        if (prefix[prefix.size() - 1] != '/' &&
+            prefix[prefix.size() - 1] != '\\') {
+            prefix += "/";
+        }
+        const int widths[] = {1280, 1920, 1000};
+        const int heights[] = {800, 1080, 640};
+        const char* sizeNames[] = {"1280x800", "1920x1080", "1000x640"};
+        const char* stateNames[] = {
+            "menu", "map", "briefing", "gameplay", "result"
+        };
+        for (int size = 0; size < 3; ++size) {
+            SetWindowSize(widths[size], heights[size]);
+            for (int state = 0; state < 5; ++state) {
+                if (state == 2) {
+                    startLevel(0, true);
+                } else if (state == 3 || state == 4) {
+                    startLevel(0, false);
+                    if (state == 4) {
+                        for (int step = 0;
+                             step < 128 && controller_->isPlaying(); ++step) {
+                            if (!controller_->autoStep(false)) {
+                                break;
+                            }
+                        }
+                    }
+                }
+                screen_ = state == 0 ? MENU : state == 1 ? MAP :
+                    state == 4 ? RESULT : LEVEL;
+                briefing_ = state == 2;
+                char filename[64];
+                std::snprintf(filename, sizeof(filename), "%s-%s.png",
+                              stateNames[state], sizeNames[size]);
+                windowScreenshotPath_ = prefix + filename;
+                windowScreenshotWidth_ = widths[size];
+                windowScreenshotHeight_ = heights[size];
+                renderFrame();
+                if (screenshotFailed_) {
+                    return 1;
+                }
+            }
+        }
+        return 0;
+    }
     if (argc == 5 && std::string(argv[1]) == "--shot") {
         int level = 0;
         int steps = 0;
@@ -410,7 +537,7 @@ int GameApp::run(int argc, char** argv) {
         startLevel(level, true);
     } else if (argc != 1) {
         std::fprintf(stderr,
-                     "Usage: vault_escape [--level <0-9> | --shot <0-9> <steps> <out.png>]\n");
+                     "Usage: vault_escape [--level <0-9> | --shot <0-9> <steps> <out.png> | --ui-shots <outDir>]\n");
         return 2;
     }
 
@@ -472,7 +599,7 @@ void GameApp::startAvlLab() {
 }
 
 void GameApp::avlLoadSequence() {
-    std::vector<int> values;
+    Vec<int> values;
     std::stringstream input(avlDataInput_);
     std::string token;
     while (std::getline(input, token, ',')) {
@@ -488,11 +615,11 @@ void GameApp::avlLoadSequence() {
             avlMessage_ = "Load rejected: use unique whole numbers from 0 to 999.";
             return;
         }
-        if (std::find(values.begin(), values.end(), value) != values.end()) {
+        if (values.contains(value)) {
             avlMessage_ = "Load rejected: AVL keys must be unique.";
             return;
         }
-        values.push_back(value);
+        values.push(value);
         if (values.size() > 15) {
             avlMessage_ = "Load rejected: the lab accepts at most 15 keys.";
             return;
@@ -507,7 +634,7 @@ void GameApp::avlLoadSequence() {
     avlSequence_ = values;
     avlNextValue_ = 0;
     avlPendingPivot_ = NONE;
-    avlPendingRotation_ = AvlRotation::None;
+    avlPendingRotation_ = AVL_ROTATION_NONE;
     avlRotationStage_ = 0;
     avlLastInserted_ = NONE;
     avlOperations_ = 0;
@@ -516,7 +643,7 @@ void GameApp::avlLoadSequence() {
 }
 
 void GameApp::avlAdvance() {
-    if (avlPendingRotation_ != AvlRotation::None) {
+    if (avlPendingRotation_ != AVL_ROTATION_NONE) {
         avlApplyRotation();
         return;
     }
@@ -543,22 +670,22 @@ void GameApp::avlAdvance() {
     avlPendingRotation_ =
         avlTree_.rotationFor(avlPendingPivot_, value);
     avlRotationStage_ = 0;
-    if (avlPendingRotation_ == AvlRotation::None) {
+    if (avlPendingRotation_ == AVL_ROTATION_NONE) {
         avlPendingPivot_ = NONE;
         avlMessage_ = "Imbalance detected, but its rotation case is invalid.";
         return;
     }
     const char* rotationName =
-        avlPendingRotation_ == AvlRotation::LL ? "LL" :
-        avlPendingRotation_ == AvlRotation::RR ? "RR" :
-        avlPendingRotation_ == AvlRotation::LR ? "LR" : "RL";
+        avlPendingRotation_ == AVL_ROTATION_LL ? "LL" :
+        avlPendingRotation_ == AVL_ROTATION_RR ? "RR" :
+        avlPendingRotation_ == AVL_ROTATION_LR ? "LR" : "RL";
     avlMessage_ = std::string(rotationName) + " imbalance at " +
         std::to_string(avlTree_.node(avlPendingPivot_).value) +
         ". Apply the highlighted rotation step before continuing.";
 }
 
 void GameApp::avlApplyRotation() {
-    if (avlPendingRotation_ == AvlRotation::None ||
+    if (avlPendingRotation_ == AVL_ROTATION_NONE ||
         avlPendingPivot_ == NONE) {
         avlMessage_ = "No rotation is pending. Insert the next key first.";
         return;
@@ -566,11 +693,11 @@ void GameApp::avlApplyRotation() {
 
     const int pivotValue = avlTree_.node(avlPendingPivot_).value;
     bool rotated = false;
-    if (avlPendingRotation_ == AvlRotation::LL) {
+    if (avlPendingRotation_ == AVL_ROTATION_LL) {
         rotated = avlTree_.rotateRight(avlPendingPivot_);
-    } else if (avlPendingRotation_ == AvlRotation::RR) {
+    } else if (avlPendingRotation_ == AVL_ROTATION_RR) {
         rotated = avlTree_.rotateLeft(avlPendingPivot_);
-    } else if (avlPendingRotation_ == AvlRotation::LR) {
+    } else if (avlPendingRotation_ == AVL_ROTATION_LR) {
         if (avlRotationStage_ == 0) {
             const int child = avlTree_.node(avlPendingPivot_).left;
             const int childValue = avlTree_.node(child).value;
@@ -587,7 +714,7 @@ void GameApp::avlApplyRotation() {
         } else {
             rotated = avlTree_.rotateRight(avlPendingPivot_);
         }
-    } else if (avlPendingRotation_ == AvlRotation::RL) {
+    } else if (avlPendingRotation_ == AVL_ROTATION_RL) {
         if (avlRotationStage_ == 0) {
             const int child = avlTree_.node(avlPendingPivot_).right;
             const int childValue = avlTree_.node(child).value;
@@ -611,11 +738,11 @@ void GameApp::avlApplyRotation() {
     }
 
     ++avlOperations_;
-    if (avlPendingRotation_ == AvlRotation::LR ||
-        avlPendingRotation_ == AvlRotation::RL) {
+    if (avlPendingRotation_ == AVL_ROTATION_LR ||
+        avlPendingRotation_ == AVL_ROTATION_RL) {
         avlRotationStage_ = 0;
     }
-    avlPendingRotation_ = AvlRotation::None;
+    avlPendingRotation_ = AVL_ROTATION_NONE;
     avlPendingPivot_ = NONE;
     avlMessage_ = "Rotation complete. Root is " +
         std::to_string(avlTree_.node(avlTree_.root()).value) +
@@ -652,7 +779,7 @@ void GameApp::resetSurvivalTree() {
 
 void GameApp::insertSurvivalValue(int value) {
     if (survivalRoot_ == NONE) {
-        survivalNodes_.push_back(SurvivalNode{value, NONE, NONE, true});
+        survivalNodes_.push(SurvivalNode{value, NONE, NONE, true});
         survivalRoot_ = 0;
         return;
     }
@@ -662,7 +789,7 @@ void GameApp::insertSurvivalValue(int value) {
             ? survivalNodes_[current].left : survivalNodes_[current].right;
         if (child == NONE) {
             child = static_cast<int>(survivalNodes_.size());
-            survivalNodes_.push_back(
+            survivalNodes_.push(
                 SurvivalNode{value, NONE, NONE, true});
             return;
         }
@@ -725,7 +852,7 @@ int GameApp::findSurvivalNode(int value) const {
 
 int GameApp::survivalNodeCount() const {
     int count = 0;
-    for (std::size_t i = 0; i < survivalNodes_.size(); ++i) {
+    for (int i = 0; i < survivalNodes_.size(); ++i) {
         if (survivalNodes_[i].active) {
             ++count;
         }
@@ -738,29 +865,29 @@ void GameApp::nextSurvivalOperation() {
         resetSurvivalTree();
         survivalMessage_ = "District cleared. A fresh BST is online.";
     } else if (survivalNodes_.size() > 64) {
-        std::vector<int> activeValues;
-        for (std::size_t i = 0; i < survivalNodes_.size(); ++i) {
+        Vec<int> activeValues;
+        for (int i = 0; i < survivalNodes_.size(); ++i) {
             if (survivalNodes_[i].active) {
-                activeValues.push_back(survivalNodes_[i].value);
+                activeValues.push(survivalNodes_[i].value);
             }
         }
         survivalNodes_.clear();
         survivalRoot_ = NONE;
-        for (std::size_t i = 0; i < activeValues.size(); ++i) {
+        for (int i = 0; i < activeValues.size(); ++i) {
             insertSurvivalValue(activeValues[i]);
         }
     }
     survivalOperation_ = survivalNodeCount() > 5 && std::rand() % 4 == 0
         ? 1 : 0;
     if (survivalOperation_ == 1) {
-        std::vector<int> activeValues;
-        for (std::size_t i = 0; i < survivalNodes_.size(); ++i) {
+        Vec<int> activeValues;
+        for (int i = 0; i < survivalNodes_.size(); ++i) {
             if (survivalNodes_[i].active) {
-                activeValues.push_back(survivalNodes_[i].value);
+                activeValues.push(survivalNodes_[i].value);
             }
         }
         survivalCandidate_ = activeValues[
-            static_cast<std::size_t>(std::rand()) % activeValues.size()];
+            std::rand() % activeValues.size()];
     } else {
         do {
             survivalCandidate_ = 10 + std::rand() % 90;
@@ -868,13 +995,13 @@ void GameApp::updateSurvival(float dt) {
         return;
     }
     survivalElapsed_ += dt;
-    survivalDeadline_ = std::max(0.0f, survivalDeadline_ - dt);
+    survivalDeadline_ = maxValue(0.0f, survivalDeadline_ - dt);
     if (survivalDeadline_ <= 0.0f) {
         survivalMistake("Time expired. The operation has been reset.");
     }
 }
 
-bool GameApp::parseSandboxValues(std::vector<int>& values,
+bool GameApp::parseSandboxValues(Vec<int>& values,
                                 std::string& error) const {
     values.clear();
     std::stringstream input(sandboxDataInput_);
@@ -892,7 +1019,7 @@ bool GameApp::parseSandboxValues(std::vector<int>& values,
             error = "Use comma-separated whole numbers from 0 to 999.";
             return false;
         }
-        values.push_back(value);
+        values.push(value);
         if (values.size() > 15) {
             error = "The heap accepts at most 15 values.";
             return false;
@@ -910,16 +1037,16 @@ bool GameApp::parseSandboxValues(std::vector<int>& values,
 }
 
 void GameApp::sandboxSaveUndo() {
-    sandboxUndo_.push_back(
+    sandboxUndo_.push(
         SandboxSnapshot{sandboxHeap_, sandboxSorted_, sandboxOperations_});
     if (sandboxUndo_.size() > 30) {
-        sandboxUndo_.erase(sandboxUndo_.begin());
+        sandboxUndo_.removeAt(0);
     }
     sandboxRedo_.clear();
 }
 
 void GameApp::sandboxBuildHeap() {
-    std::vector<int> values;
+    Vec<int> values;
     std::string error;
     if (!parseSandboxValues(values, error)) {
         sandboxMessage_ = "Build rejected: " + error;
@@ -928,7 +1055,7 @@ void GameApp::sandboxBuildHeap() {
     sandboxSaveUndo();
     sandboxHeap_ = values;
     sandboxSorted_.clear();
-    std::make_heap(sandboxHeap_.begin(), sandboxHeap_.end());
+    buildMaxHeap(sandboxHeap_);
     sandboxSelectedNode_ = NONE;
     ++sandboxOperations_;
     sandboxMessage_ = "Max-heap built from " +
@@ -947,8 +1074,8 @@ void GameApp::sandboxInsert() {
         return;
     }
     sandboxSaveUndo();
-    sandboxHeap_.push_back(value);
-    std::push_heap(sandboxHeap_.begin(), sandboxHeap_.end());
+    sandboxHeap_.push(value);
+    siftUpMaxHeap(sandboxHeap_, sandboxHeap_.size() - 1);
     sandboxSelectedNode_ = NONE;
     ++sandboxOperations_;
     sandboxMessage_ = "Inserted " + std::to_string(value) +
@@ -962,10 +1089,8 @@ void GameApp::sandboxExtractMax() {
         return;
     }
     sandboxSaveUndo();
-    std::pop_heap(sandboxHeap_.begin(), sandboxHeap_.end());
-    const int maximum = sandboxHeap_.back();
-    sandboxHeap_.pop_back();
-    sandboxSorted_.push_back(maximum);
+    const int maximum = extractMax(sandboxHeap_);
+    sandboxSorted_.push(maximum);
     sandboxSelectedNode_ = NONE;
     ++sandboxOperations_;
     sandboxMessage_ = "Extracted maximum " + std::to_string(maximum) +
@@ -978,24 +1103,23 @@ void GameApp::sandboxHeapify() {
         return;
     }
     sandboxSaveUndo();
-    std::make_heap(sandboxHeap_.begin(), sandboxHeap_.end());
+    buildMaxHeap(sandboxHeap_);
     sandboxSelectedNode_ = NONE;
     ++sandboxOperations_;
     sandboxMessage_ = "Heapify restored the max-heap order.";
 }
 
 void GameApp::sandboxUndoAction(bool redo) {
-    std::vector<SandboxSnapshot>& source = redo ? sandboxRedo_ : sandboxUndo_;
-    std::vector<SandboxSnapshot>& destination =
+    Vec<SandboxSnapshot>& source = redo ? sandboxRedo_ : sandboxUndo_;
+    Vec<SandboxSnapshot>& destination =
         redo ? sandboxUndo_ : sandboxRedo_;
     if (source.empty()) {
         sandboxMessage_ = redo ? "Nothing to redo." : "Nothing to undo.";
         return;
     }
-    destination.push_back(
+    destination.push(
         SandboxSnapshot{sandboxHeap_, sandboxSorted_, sandboxOperations_});
-    const SandboxSnapshot snapshot = source.back();
-    source.pop_back();
+    const SandboxSnapshot snapshot = source.pop();
     sandboxHeap_ = snapshot.heap;
     sandboxSorted_ = snapshot.sorted;
     sandboxOperations_ = snapshot.operations;
@@ -1008,8 +1132,14 @@ void GameApp::sandboxReset() {
     sandboxSaveUndo();
     sandboxDataInput_ = "80,55,60,45,40,50";
     sandboxValueInput_ = "45";
-    sandboxHeap_ = {80, 55, 60, 45, 40, 50};
-    std::make_heap(sandboxHeap_.begin(), sandboxHeap_.end());
+    sandboxHeap_.clear();
+    sandboxHeap_.push(80);
+    sandboxHeap_.push(55);
+    sandboxHeap_.push(60);
+    sandboxHeap_.push(45);
+    sandboxHeap_.push(40);
+    sandboxHeap_.push(50);
+    buildMaxHeap(sandboxHeap_);
     sandboxSorted_.clear();
     sandboxSelectedNode_ = NONE;
     ++sandboxOperations_;
@@ -1101,9 +1231,10 @@ void GameApp::handleSandboxClick(Vector2 mouse) {
             sandboxMessage_ = "Select a non-root node to swap with the root.";
         } else {
             sandboxSaveUndo();
-            std::swap(sandboxHeap_[0],
-                      sandboxHeap_[static_cast<std::size_t>(sandboxSelectedNode_)]);
-            std::make_heap(sandboxHeap_.begin(), sandboxHeap_.end());
+            const int temporary = sandboxHeap_[0];
+            sandboxHeap_[0] = sandboxHeap_[sandboxSelectedNode_];
+            sandboxHeap_[sandboxSelectedNode_] = temporary;
+            buildMaxHeap(sandboxHeap_);
             ++sandboxOperations_;
             sandboxSelectedNode_ = NONE;
             sandboxMessage_ = "Swapped with the root and repaired heap order.";
@@ -1118,7 +1249,7 @@ void GameApp::handleSandboxClick(Vector2 mouse) {
                 sandboxMessage_ = "Traversal unavailable: build a heap first.";
             } else {
                 std::string traversal = "Level-order traversal:";
-                for (std::size_t i = 0; i < sandboxHeap_.size(); ++i) {
+                for (int i = 0; i < sandboxHeap_.size(); ++i) {
                     traversal += " " + std::to_string(sandboxHeap_[i]);
                 }
                 sandboxMessage_ = traversal;
@@ -1170,7 +1301,7 @@ void GameApp::beginRun() {
 void GameApp::update(float dt) {
     menuTime_ = std::fmod(menuTime_ + dt, 100000.0f);
     if (menuNoticeTimer_ > 0.0f) {
-        menuNoticeTimer_ = std::max(0.0f, menuNoticeTimer_ - dt);
+        menuNoticeTimer_ = maxValue(0.0f, menuNoticeTimer_ - dt);
     }
     if (screen_ == SURVIVAL) {
         updateSurvival(dt);
@@ -1206,6 +1337,9 @@ void GameApp::handleInput() {
         while (GetCharPressed() > 0) {
         }
     }
+    if (IsKeyPressed(KEY_F3)) {
+        debugUi_ = !debugUi_;
+    }
     if (IsKeyPressed(KEY_F11)) {
         ToggleFullscreen();
     }
@@ -1217,13 +1351,25 @@ void GameApp::handleInput() {
             settingsOpen_ = false;
         } else if (screen_ == LEVEL) {
             animation_.stop();
-            screen_ = MAP;
+            briefing_ = false;
+            screen_ = MENU;
         } else if (screen_ == RESULT || screen_ == INSTRUCTIONS ||
                    screen_ == MAP || screen_ == SURVIVAL ||
                        screen_ == SANDBOX || screen_ == AVL_LAB) {
             screen_ = MENU;
         }
         return;
+    }
+
+    if (screen_ == LEVEL && IsKeyPressed(KEY_M)) {
+        const bool missionUsesM = !briefing_ &&
+            hasEnabledContextKey(KEY_M);
+        if (!missionUsesM) {
+            animation_.stop();
+            briefing_ = false;
+            screen_ = MAP;
+            return;
+        }
     }
 
     if (screen_ == LEVEL && controller_ != 0) {
@@ -1413,8 +1559,37 @@ void GameApp::handleContextKey() {
     }
 }
 
+bool GameApp::hasEnabledContextKey(int key) const {
+    if (controller_ == 0 || !controller_->isPlaying()) {
+        return false;
+    }
+    for (int i = 0; i < scene_.buttons.size(); ++i) {
+        const ActionButton& button = scene_.buttons[i];
+        if (button.enabled && keyCode(button.key) == key) {
+            return true;
+        }
+    }
+    return false;
+}
+
 Rectangle GameApp::contextualButtonRect(int index) const {
-    const int count = std::max(1, static_cast<int>(scene_.buttons.size()));
+    const int count = maxValue(1, scene_.buttons.size());
+    const bool tabbedOptions = count == 7 &&
+        scene_.buttons[0].id == ACT_TAB_LIST &&
+        scene_.buttons[1].id == ACT_TAB_MATRIX &&
+        scene_.buttons[2].id == ACT_TAB_EDGES;
+    if (tabbedOptions) {
+        const float gap = 12.0f;
+        if (index < 3) {
+            const float width = (1240.0f - 2.0f * gap) / 3.0f;
+            return Rectangle{20.0f + static_cast<float>(index) *
+                             (width + gap), 642.0f, width, 32.0f};
+        }
+        const int optionIndex = index - 3;
+        const float width = (1240.0f - 3.0f * gap) / 4.0f;
+        return Rectangle{20.0f + static_cast<float>(optionIndex) *
+                         (width + gap), 679.0f, width, 34.0f};
+    }
     const float gap = 12.0f;
     const float width = (1240.0f - gap * static_cast<float>(count - 1)) /
                         static_cast<float>(count);
@@ -1436,12 +1611,12 @@ void GameApp::handleMenuClick(Vector2 mouse) {
         }
         return;
     }
-    if (inside(mouse, MENU_UNDO_BUTTON)) {
-        menuFocus_ = std::max(0, menuFocus_ - 1);
+    if (inside(mouse, MENU_PREV_BUTTON)) {
+        menuFocus_ = maxValue(0, menuFocus_ - 1);
         return;
     }
-    if (inside(mouse, MENU_REDO_BUTTON)) {
-        menuFocus_ = std::min(MENU_ITEM_COUNT - 1, menuFocus_ + 1);
+    if (inside(mouse, MENU_NEXT_BUTTON)) {
+        menuFocus_ = minValue(MENU_ITEM_COUNT - 1, menuFocus_ + 1);
         return;
     }
     for (int i = 0; i < MENU_ITEM_COUNT; ++i) {
@@ -1637,27 +1812,29 @@ void GameApp::drawMenu() {
                        menuFocus_ == i && !settingsOpen_);
     }
 
-    const Rectangle historyButtons[] = {MENU_UNDO_BUTTON, MENU_REDO_BUTTON};
-    const char* historyLabels[] = {"UNDO", "REDO"};
+    const Rectangle menuNavigationButtons[] = {
+        MENU_PREV_BUTTON, MENU_NEXT_BUTTON
+    };
+    const char* menuNavigationLabels[] = {"PREV", "NEXT"};
     for (int i = 0; i < 2; ++i) {
-        const bool hovered = inside(mouse, historyButtons[i]);
-        DrawRectangleRounded(Rectangle{historyButtons[i].x + 2.0f,
-                                       historyButtons[i].y + 3.0f,
-                                       historyButtons[i].width,
-                                       historyButtons[i].height},
+        const Rectangle rect = menuNavigationButtons[i];
+        const bool hovered = inside(mouse, rect);
+        DrawRectangleRounded(Rectangle{rect.x + 2.0f,
+                                       rect.y + 3.0f,
+                                       rect.width,
+                                       rect.height},
                              0.12f, 8, Fade(BLACK, 0.48f));
-        DrawRectangleRounded(historyButtons[i], 0.12f, 8,
+        DrawRectangleRounded(rect, 0.12f, 8,
             hovered ? Color{56, 68, 67, 255} : Color{30, 40, 41, 255});
-        DrawRectangleRoundedLines(historyButtons[i], 0.12f, 8,
+        DrawRectangleRoundedLines(rect, 0.12f, 8,
             Fade(hovered ? Color{196, 206, 194, 255}
                          : Color{91, 105, 101, 255}, 0.95f));
         const float labelSize = 20.0f;
-        const float labelWidth = font_.measureText(
-            historyLabels[i], labelSize);
-        font_.drawText(historyLabels[i],
-            historyButtons[i].x +
-                (historyButtons[i].width - labelWidth) * 0.5f,
-            historyButtons[i].y + 8.0f, labelSize,
+        const float labelWidth = font_.measureText(FR_UI,
+            menuNavigationLabels[i], labelSize);
+        font_.drawText(FR_UI, menuNavigationLabels[i],
+            rect.x + (rect.width - labelWidth) * 0.5f,
+            rect.y + 8.0f, labelSize,
             hovered ? RAYWHITE : Color{160, 168, 160, 255});
     }
 
@@ -1667,7 +1844,7 @@ void GameApp::drawMenu() {
         DrawRectangleRoundedLines(notice, 0.08f, 8,
                                   Fade(COLOR_GOLD, 0.68f));
         drawWrapped(font_, menuNotice_, notice.x + 14.0f, notice.y + 12.0f,
-                    notice.width - 28.0f, 13.0f, RAYWHITE, 17.0f);
+                    notice.width - 28.0f, TS_TAG, RAYWHITE, 17.0f);
     }
     if (settingsOpen_) {
         drawMenuSettings();
@@ -1729,10 +1906,10 @@ void GameApp::drawMenuBackground() const {
     DrawRectangleGradientV(0, 0, 1280, 800, BG_DARK, BG_TEAL_MID);
     DrawRectangleGradientV(0, 170, 1280, 345,
                            Color{7, 27, 38, 255}, Color{5, 13, 18, 255});
-    DrawCircleGradient(Vector2{846.0f, 390.0f}, 430.0f,
+    drawCircleGradient(846, 390, 430.0f,
                        Fade(Color{0, 132, 165, 255}, 0.17f),
                        Fade(Color{0, 50, 72, 255}, 0.0f));
-    DrawCircleGradient(Vector2{495.0f, 416.0f}, 330.0f,
+    drawCircleGradient(495, 416, 330.0f,
                        Fade(Color{191, 102, 57, 255}, 0.075f),
                        Fade(Color{44, 44, 46, 255}, 0.0f));
 
@@ -1797,12 +1974,12 @@ void GameApp::drawMenuBackground() const {
                Fade(Color{7, 12, 16, 255}, 0.94f));
     DrawLineEx(Vector2{1215.0f, 199.0f}, Vector2{1268.0f, 526.0f}, 2.0f,
                Fade(COLOR_CYAN, 0.28f));
-    DrawTriangle(Vector2{0.0f, 502.0f}, Vector2{1280.0f, 530.0f},
-                 Vector2{730.0f, 493.0f}, Fade(Color{7, 11, 13, 255}, 0.97f));
-    DrawTriangle(Vector2{0.0f, 502.0f}, Vector2{1280.0f, 800.0f},
-                 Vector2{1280.0f, 530.0f}, Fade(Color{7, 11, 13, 255}, 0.98f));
-    DrawTriangle(Vector2{0.0f, 502.0f}, Vector2{0.0f, 800.0f},
-                 Vector2{1280.0f, 800.0f}, Fade(Color{7, 11, 13, 255}, 0.98f));
+    UiKit::drawTriangleSafe(Vector2{0.0f, 502.0f}, Vector2{730.0f, 493.0f},
+        Vector2{1280.0f, 530.0f}, Fade(Color{7, 11, 13, 255}, 0.97f));
+    UiKit::drawTriangleSafe(Vector2{0.0f, 502.0f}, Vector2{1280.0f, 530.0f},
+        Vector2{1280.0f, 800.0f}, Fade(Color{7, 11, 13, 255}, 0.98f));
+    UiKit::drawTriangleSafe(Vector2{0.0f, 502.0f}, Vector2{1280.0f, 800.0f},
+        Vector2{0.0f, 800.0f}, Fade(Color{7, 11, 13, 255}, 0.98f));
     DrawLineEx(Vector2{0.0f, 502.0f}, Vector2{1280.0f, 530.0f}, 2.0f,
                Fade(COLOR_CYAN, 0.45f));
 
@@ -1820,7 +1997,7 @@ void GameApp::drawMenuBackground() const {
     const Rectangle display = {720.0f, 526.0f, 455.0f, 108.0f};
     DrawRectangleRounded(display, 0.06f, 8, Fade(BG_DARK, 0.88f));
     DrawRectangleRoundedLines(display, 0.06f, 8, Fade(COLOR_CYAN, 0.45f));
-    font_.drawMonoText("LIVE ROUTE FEED", 741.0f, 535.0f, 12.0f,
+    font_.drawText(FR_MONO, "LIVE ROUTE FEED", 741.0f, 535.0f, TS_TAG,
                        Fade(COLOR_CYAN, 0.85f), 0.3f);
     DrawLineEx(Vector2{740.0f, 608.0f}, Vector2{1155.0f, 608.0f}, 1.0f,
                Fade(COLOR_CYAN, 0.24f));
@@ -1885,7 +2062,7 @@ void GameApp::drawMenuButton(int index, bool hovered, bool focused) const {
         : labels[index];
     float labelSize = 23.0f;
     while (labelSize > 14.0f &&
-           font_.measureText(label, labelSize) >
+           font_.measureText(FR_UI, label, labelSize) >
                bounds.x + bounds.width - 12.0f - textX) {
         labelSize -= 1.0f;
     }
@@ -1895,9 +2072,9 @@ void GameApp::drawMenuButton(int index, bool hovered, bool focused) const {
         ? (active ? Color{255, 219, 126, 255} : Color{230, 197, 123, 255})
         : (available ? Color{222, 229, 222, 255}
                      : Color{164, 173, 168, 255});
-    font_.drawText(label, textX, labelY, labelSize, labelColor);
+    font_.drawText(FR_UI, label, textX, labelY, labelSize, labelColor);
     if (active) {
-        DrawTriangle(Vector2{bounds.x + bounds.width - 16.0f,
+        UiKit::drawTriangleSafe(Vector2{bounds.x + bounds.width - 16.0f,
                              bounds.y + bounds.height * 0.5f},
                      Vector2{bounds.x + bounds.width - 22.0f,
                              bounds.y + bounds.height * 0.5f - 4.0f},
@@ -2006,9 +2183,9 @@ void GameApp::drawMenuSettings() const {
     const Rectangle panel = {430.0f, 260.0f, 420.0f, 314.0f};
     DrawRectangleRounded(panel, 0.04f, 10, Fade(BG_DARK, 0.98f));
     DrawRectangleRoundedLines(panel, 0.04f, 10, Fade(COLOR_CYAN, 0.78f));
-    font_.drawText("INTERFACE SETTINGS", 476.0f, 283.0f, 20.0f, COLOR_GOLD);
-    font_.drawText("Toggle optional interface effects for this session.", 476.0f,
-                   316.0f, 12.0f, Fade(RAYWHITE, 0.70f));
+    font_.drawText(FR_UI, "INTERFACE SETTINGS", 476.0f, 283.0f, TS_H3, COLOR_GOLD);
+    font_.drawText(FR_UI, "Toggle optional interface effects for this session.", 476.0f,
+                   316.0f, TS_TAG, Fade(RAYWHITE, 0.70f));
 
     const Rectangle rows[] = {
         {469.0f, 348.0f, 342.0f, 54.0f},
@@ -2019,8 +2196,7 @@ void GameApp::drawMenuSettings() const {
     for (int i = 0; i < 2; ++i) {
         DrawRectangleRounded(rows[i], 0.10f, 8, Fade(BG_TEAL_MID, 0.95f));
         DrawRectangleRoundedLines(rows[i], 0.10f, 8, Fade(COLOR_MUTED, 0.95f));
-        font_.drawText(labels[i], rows[i].x + 16.0f, rows[i].y + 18.0f,
-                       13.0f, RAYWHITE);
+        font_.drawText(FR_UI, labels[i], rows[i].x + 16.0f, rows[i].y + 18.0f, TS_TAG, RAYWHITE);
         const Color stateColor = enabled[i] ? COLOR_CYAN : COLOR_MUTED;
         DrawRectangleRounded(Rectangle{rows[i].x + rows[i].width - 86.0f,
                                        rows[i].y + 13.0f, 70.0f, 28.0f},
@@ -2028,14 +2204,14 @@ void GameApp::drawMenuSettings() const {
         DrawRectangleRoundedLines(Rectangle{rows[i].x + rows[i].width - 86.0f,
                                             rows[i].y + 13.0f, 70.0f, 28.0f},
                                   0.4f, 8, stateColor);
-        font_.drawText(enabled[i] ? "ON" : "OFF",
+        font_.drawText(FR_UI, enabled[i] ? "ON" : "OFF",
                        rows[i].x + rows[i].width - 66.0f,
-                       rows[i].y + 19.0f, 12.0f, stateColor);
+                       rows[i].y + 19.0f, TS_TAG, stateColor);
     }
     const Rectangle close = {552.0f, 497.0f, 176.0f, 48.0f};
     DrawRectangleRounded(close, 0.12f, 8, Fade(COLOR_CYAN, 0.12f));
     DrawRectangleRoundedLines(close, 0.12f, 8, Fade(COLOR_CYAN, 0.85f));
-    font_.drawText("RETURN", 603.0f, 512.0f, 13.0f, COLOR_CYAN);
+    font_.drawText(FR_UI, "RETURN", 603.0f, 512.0f, TS_TAG, COLOR_CYAN);
 }
 
 void GameApp::drawInstructions() {
@@ -2083,13 +2259,13 @@ void GameApp::drawInstructions() {
         float textSize = 19.0f;
         const float spacing = 0.1f;
         while (textSize > 14.0f &&
-               font_.measureHeadingText(labels[tab], textSize, spacing) >
+               font_.measureText(FR_DISPLAY, labels[tab], textSize, spacing) >
                    bounds.width - 18.0f) {
             textSize -= 1.0f;
         }
-        const float textWidth = font_.measureHeadingText(
+        const float textWidth = font_.measureText(FR_DISPLAY,
             labels[tab], textSize, spacing);
-        font_.drawHeadingText(labels[tab],
+        font_.drawText(FR_DISPLAY, labels[tab],
             bounds.x + (bounds.width - textWidth) * 0.5f,
             bounds.y + (bounds.height - textSize) * 0.5f - 1.0f,
             textSize, active ? Color{255, 215, 132, 255}
@@ -2106,10 +2282,10 @@ void GameApp::drawManualContent() const {
                               Fade(Color{110, 125, 119, 255}, 0.84f));
 
     if (manualTab_ == 0) {
-        font_.drawHeadingText("HEIST LOOP", 123.0f, 184.0f, 27.0f,
+        font_.drawText(FR_DISPLAY, "HEIST LOOP", 123.0f, 184.0f, TS_H2,
                               COLOR_GOLD, 0.5f);
-        font_.drawText("Three clear stages. One clean escape.",
-                       124.0f, 221.0f, 16.0f, Color{199, 210, 206, 255});
+        font_.drawText(FR_UI, "Three clear stages. One clean escape.",
+                       124.0f, 221.0f, TS_SMALL, Color{199, 210, 206, 255});
 
         const char* titles[] = {
             "01  SELECT AN OPERATION",
@@ -2135,18 +2311,18 @@ void GameApp::drawManualContent() const {
             DrawCircleLines(static_cast<int>(card.x + 30.0f),
                             static_cast<int>(card.y + 42.0f),
                             16.0f, accents[i]);
-            font_.drawMonoText(std::to_string(i + 1),
-                card.x + 25.0f, card.y + 32.0f, 16.0f, accents[i], 0.0f);
-            font_.drawHeadingText(titles[i], card.x + 62.0f,
-                card.y + 16.0f, 18.0f, RAYWHITE, 0.2f);
-            font_.drawText(descriptions[i], card.x + 62.0f,
-                card.y + 48.0f, 15.0f, Color{180, 193, 190, 255});
+            font_.drawText(FR_MONO, std::to_string(i + 1),
+                card.x + 25.0f, card.y + 32.0f, TS_SMALL, accents[i], 0.0f);
+            font_.drawText(FR_DISPLAY, titles[i], card.x + 62.0f,
+                card.y + 16.0f, TS_BODY, RAYWHITE, 0.2f);
+            font_.drawText(FR_UI, descriptions[i], card.x + 62.0f,
+                card.y + 48.0f, TS_LABEL, Color{180, 193, 190, 255});
         }
 
-        font_.drawHeadingText("ALARM HEAT", 125.0f, 592.0f, 16.0f,
+        font_.drawText(FR_DISPLAY, "ALARM HEAT", 125.0f, 592.0f, TS_SMALL,
                               COLOR_GOLD, 0.3f);
-        font_.drawText("Mistakes increase the alert. Reach the limit and the operation fails.",
-                       125.0f, 618.0f, 14.0f,
+        font_.drawText(FR_UI, "Mistakes increase the alert. Reach the limit and the operation fails.",
+                       125.0f, 618.0f, TS_TAG,
                        Color{190, 201, 198, 255});
         const Rectangle heat = {125.0f, 650.0f, 745.0f, 18.0f};
         DrawRectangleRounded(heat, 0.35f, 8, Color{29, 42, 44, 255});
@@ -2163,10 +2339,10 @@ void GameApp::drawManualContent() const {
             }, 0.25f, 5, Fade(heatColors[i], 0.86f));
         }
     } else if (manualTab_ == 1) {
-        font_.drawHeadingText("TREES & HEAPS", 123.0f, 184.0f, 27.0f,
+        font_.drawText(FR_DISPLAY, "TREES & HEAPS", 123.0f, 184.0f, TS_H2,
                               COLOR_GOLD, 0.5f);
-        font_.drawText("Interactive practice modes for balanced trees and priority queues.",
-                       124.0f, 221.0f, 15.0f, Color{199, 210, 206, 255});
+        font_.drawText(FR_UI, "Interactive practice modes for balanced trees and priority queues.",
+                       124.0f, 221.0f, TS_LABEL, Color{199, 210, 206, 255});
 
         const char* titles[] = {
             "AVL ROTATION LAB",
@@ -2193,21 +2369,21 @@ void GameApp::drawManualContent() const {
             DrawCircleLines(static_cast<int>(card.x + 30.0f),
                             static_cast<int>(card.y + 42.0f),
                             16.0f, accents[i]);
-            font_.drawMonoText(std::to_string(i + 1),
-                card.x + 25.0f, card.y + 32.0f, 16.0f, accents[i], 0.0f);
-            font_.drawHeadingText(titles[i], card.x + 62.0f,
-                card.y + 15.0f, 18.0f, RAYWHITE, 0.2f);
-            font_.drawText(ui_.fitText(descriptions[i], 660.0f, 14.0f, font_),
-                card.x + 62.0f, card.y + 45.0f, 14.0f,
+            font_.drawText(FR_MONO, std::to_string(i + 1),
+                card.x + 25.0f, card.y + 32.0f, TS_SMALL, accents[i], 0.0f);
+            font_.drawText(FR_DISPLAY, titles[i], card.x + 62.0f,
+                card.y + 15.0f, TS_BODY, RAYWHITE, 0.2f);
+            font_.drawText(FR_UI, ui_.fitText(descriptions[i], 660.0f, TS_TAG, font_),
+                card.x + 62.0f, card.y + 45.0f, TS_TAG,
                 Color{180, 193, 190, 255});
         }
-        font_.drawText("Launch these modes from the main menu. Press A for the AVL Rotation Lab.",
-                       124.0f, 592.0f, 14.0f, UiKit::tealColor());
+        font_.drawText(FR_UI, "Launch these modes from the main menu. Press A for the AVL Rotation Lab.",
+                       124.0f, 592.0f, TS_TAG, UiKit::tealColor());
     } else if (manualTab_ == 2) {
-        font_.drawHeadingText("CITY GRAPHS", 123.0f, 184.0f, 27.0f,
+        font_.drawText(FR_DISPLAY, "CITY GRAPHS", 123.0f, 184.0f, TS_H2,
                               COLOR_GOLD, 0.5f);
-        font_.drawText("A district is a node. A street is an edge.",
-                       124.0f, 221.0f, 16.0f, Color{199, 210, 206, 255});
+        font_.drawText(FR_UI, "A district is a node. A street is an edge.",
+                       124.0f, 221.0f, TS_SMALL, Color{199, 210, 206, 255});
 
         const Vector2 nodes[] = {
             {196.0f, 375.0f}, {324.0f, 310.0f}, {324.0f, 440.0f},
@@ -2234,9 +2410,8 @@ void GameApp::drawManualContent() const {
             DrawCircleLines(static_cast<int>(nodes[i].x),
                             static_cast<int>(nodes[i].y), 11.0f, nodeColor);
             DrawCircleV(nodes[i], 3.5f, nodeColor);
-            font_.drawMonoText("D" + std::to_string(i + 1),
-                nodes[i].x - 12.0f, nodes[i].y + 22.0f,
-                12.0f, Color{183, 197, 194, 255}, 0.0f);
+            font_.drawText(FR_MONO, "D" + std::to_string(i + 1),
+                nodes[i].x - 12.0f, nodes[i].y + 22.0f, TS_TAG, Color{183, 197, 194, 255}, 0.0f);
         }
 
         DrawLineEx(Vector2{125.0f, 502.0f}, Vector2{870.0f, 502.0f},
@@ -2250,26 +2425,25 @@ void GameApp::drawManualContent() const {
         for (int i = 0; i < 3; ++i) {
             const float x = 128.0f + static_cast<float>(i) * 245.0f;
             DrawCircleV(Vector2{x + 5.0f, 548.0f}, 5.0f, colors[i]);
-            font_.drawMonoText(captions[i], x + 20.0f, 540.0f,
-                               12.0f, colors[i], 0.0f);
+            font_.drawText(FR_MONO, captions[i], x + 20.0f, 540.0f, TS_TAG, colors[i], 0.0f);
         }
-        font_.drawText("Graph algorithms compare routes, connectivity and cost across the city.",
-                       125.0f, 612.0f, 15.0f,
+        font_.drawText(FR_UI, "Graph algorithms compare routes, connectivity and cost across the city.",
+                       125.0f, 612.0f, TS_LABEL,
                        Color{190, 201, 198, 255});
     } else if (manualTab_ == 3) {
-        font_.drawHeadingText("FIELD CONTROLS", 123.0f, 184.0f, 27.0f,
+        font_.drawText(FR_DISPLAY, "FIELD CONTROLS", 123.0f, 184.0f, TS_H2,
                               COLOR_GOLD, 0.5f);
-        font_.drawText("Keyboard and mouse inputs for the live operation.",
-                       124.0f, 221.0f, 16.0f, Color{199, 210, 206, 255});
+        font_.drawText(FR_UI, "Keyboard and mouse inputs for the live operation.",
+                       124.0f, 221.0f, TS_SMALL, Color{199, 210, 206, 255});
 
         const char* keys[] = {
-            "CLICK", "SPACE", "G", "ESC", "F11", "F12", "ACTIONS"
+            "CLICK", "SPACE", "G", "ESC / M", "F11", "F12", "ACTIONS"
         };
         const char* descriptions[] = {
             "Select a graph node or street.",
             "Step once, or pause an automatic run.",
             "Run the algorithm automatically.",
-            "Return to the previous screen.",
+            "M returns to the map unless it is a mission action key.",
             "Toggle fullscreen manually.",
             "Save a screenshot.",
             "Use mission-specific action keys."
@@ -2286,17 +2460,17 @@ void GameApp::drawManualContent() const {
                                 i == 4 || i == 5 ? COLOR_GOLD : COLOR_CYAN;
             DrawRectangleRounded(keyBox, 0.14f, 6, Fade(color, 0.12f));
             DrawRectangleRoundedLines(keyBox, 0.14f, 6, Fade(color, 0.82f));
-            float keySize = 13.0f;
-            while (keySize > 10.0f &&
-                   font_.measureMonoText(keys[i], keySize, 0.0f) >
+            float keySize = TS_SMALL;
+            while (keySize > TS_TAG &&
+                   font_.measureText(FR_MONO, keys[i], keySize, 0.0f) >
                        keyBox.width - 12.0f) {
                 keySize -= 1.0f;
             }
-            const float keyWidth = font_.measureMonoText(keys[i], keySize, 0.0f);
-            font_.drawMonoText(keys[i],
+            const float keyWidth = font_.measureText(FR_MONO, keys[i], keySize, 0.0f);
+            font_.drawText(FR_MONO, keys[i],
                 keyBox.x + (keyBox.width - keyWidth) * 0.5f,
                 keyBox.y + 10.0f, keySize, color, 0.0f);
-            font_.drawText(descriptions[i], 270.0f, y + 15.0f, 15.0f,
+            font_.drawText(FR_UI, descriptions[i], 270.0f, y + 15.0f, TS_LABEL,
                            Color{211, 220, 216, 255});
         }
     }
@@ -2327,24 +2501,24 @@ void GameApp::drawLegacyInstructions() {
     float titleWidth = 0.0f;
     float separatorWidth = 0.0f;
     while (headerSize > 20.0f &&
-           font_.measureHeadingText(title, headerSize, headerSpacing) +
-           font_.measureHeadingText(separator, headerSize, headerSpacing) +
-           font_.measureHeadingText(subtitle, headerSize, headerSpacing) >
+           font_.measureText(FR_DISPLAY, title, headerSize, headerSpacing) +
+           font_.measureText(FR_DISPLAY, separator, headerSize, headerSpacing) +
+           font_.measureText(FR_DISPLAY, subtitle, headerSize, headerSpacing) >
                INSTRUCTIONS_BACK_BUTTON.x - headerX - 24.0f) {
         headerSize -= 1.0f;
     }
-    titleWidth = font_.measureHeadingText(title, headerSize, headerSpacing);
-    separatorWidth = font_.measureHeadingText(
+    titleWidth = font_.measureText(FR_DISPLAY, title, headerSize, headerSpacing);
+    separatorWidth = font_.measureText(FR_DISPLAY,
         separator, headerSize, headerSpacing);
-    font_.drawHeadingText(title, headerX, 24.0f, headerSize,
+    font_.drawText(FR_DISPLAY, title, headerX, 24.0f, headerSize,
                           Color{210, 220, 224, 255}, headerSpacing);
-    font_.drawHeadingText(separator, headerX + titleWidth, 24.0f,
+    font_.drawText(FR_DISPLAY, separator, headerX + titleWidth, 24.0f,
                           headerSize, COLOR_GOLD, headerSpacing);
-    font_.drawHeadingText(subtitle, headerX + titleWidth + separatorWidth,
+    font_.drawText(FR_DISPLAY, subtitle, headerX + titleWidth + separatorWidth,
                           24.0f, headerSize, Color{210, 220, 224, 255},
                           headerSpacing);
-    font_.drawHeadingText("SYSTEM: GRAPH ALGORITHM TRAINING  //  10 OPERATIONS",
-                          44.0f, 68.0f, 17.0f, COLOR_CYAN, 0.8f);
+    font_.drawText(FR_DISPLAY, "SYSTEM: GRAPH ALGORITHM TRAINING  //  10 OPERATIONS",
+                          44.0f, 68.0f, TS_BODY, COLOR_CYAN, 0.8f);
 
     const Vector2 mouse = ui_.canvasMouse();
     const bool backHovered = inside(mouse, INSTRUCTIONS_BACK_BUTTON);
@@ -2352,16 +2526,16 @@ void GameApp::drawLegacyInstructions() {
                          Fade(COLOR_RED_ALERT, backHovered ? 0.22f : 0.10f));
     DrawRectangleRoundedLines(INSTRUCTIONS_BACK_BUTTON, 0.16f, 8,
         Fade(COLOR_RED_ALERT, backHovered ? 0.95f : 0.72f));
-    font_.drawHeadingText("BACK TO MENU", 1053.0f, 31.0f, 13.0f,
+    font_.drawText(FR_DISPLAY, "BACK TO MENU", 1053.0f, 31.0f, TS_TAG,
                           RAYWHITE, 0.4f);
-    font_.drawMonoText("[ESC]", 1167.0f, 32.0f, 12.0f,
+    font_.drawText(FR_MONO, "[ESC]", 1167.0f, 32.0f, TS_TAG,
                        Color{255, 202, 111, 255}, 0.1f);
 
-    const float leftTitleWidth = font_.measureHeadingText(
-        "THE HEIST LOOP", 20.0f, 0.6f);
-    font_.drawHeadingText("THE HEIST LOOP",
+    const float leftTitleWidth = font_.measureText(FR_DISPLAY,
+        "THE HEIST LOOP", TS_H3, 0.6f);
+    font_.drawText(FR_DISPLAY, "THE HEIST LOOP",
         leftPanel.x + (leftPanel.width - leftTitleWidth) * 0.5f,
-        143.0f, 20.0f, RAYWHITE, 0.6f);
+        143.0f, TS_H3, RAYWHITE, 0.6f);
 
     const Rectangle stepCards[] = {
         {54.0f, 184.0f, 324.0f, 82.0f},
@@ -2389,38 +2563,39 @@ void GameApp::drawLegacyInstructions() {
         DrawCircleLines(static_cast<int>(stepCards[i].x + 25.0f),
                         static_cast<int>(stepCards[i].y + 27.0f),
                         10.0f, stepColors[i]);
-        font_.drawMonoText(std::to_string(i + 1),
-            stepCards[i].x + 19.0f, stepCards[i].y + 20.0f, 12.0f,
+        font_.drawText(FR_MONO, std::to_string(i + 1),
+            stepCards[i].x + 19.0f, stepCards[i].y + 20.0f, TS_TAG,
             stepColors[i], 0.0f);
-        float stepTitleSize = 14.0f;
-        while (stepTitleSize > 11.0f &&
-               font_.measureHeadingText(stepTitles[i], stepTitleSize, 0.2f) >
+        float stepTitleSize = TS_LABEL;
+        while (stepTitleSize > TS_TAG &&
+               font_.measureText(FR_DISPLAY, stepTitles[i], stepTitleSize, 0.2f) >
                    stepCards[i].width - 60.0f) {
             stepTitleSize -= 1.0f;
         }
-        font_.drawHeadingText(stepTitles[i], stepCards[i].x + 47.0f,
+        font_.drawText(FR_DISPLAY, stepTitles[i], stepCards[i].x + 47.0f,
             stepCards[i].y + 13.0f, stepTitleSize, RAYWHITE, 0.2f);
-        font_.drawText(ui_.fitText(stepDetails[i], stepCards[i].width - 60.0f,
-            13.0f, font_), stepCards[i].x + 47.0f,
-            stepCards[i].y + 43.0f, 13.0f, UiKit::mutedColor());
+        font_.drawText(FR_UI, ui_.fitText(stepDetails[i],
+            stepCards[i].width - 60.0f, TS_TAG, font_),
+            stepCards[i].x + 47.0f, stepCards[i].y + 43.0f,
+            TS_TAG, UiKit::mutedColor());
     }
     for (int i = 0; i < 2; ++i) {
         const float arrowY = stepCards[i].y + stepCards[i].height + 3.0f;
         DrawLineEx(Vector2{216.0f, arrowY},
                    Vector2{216.0f, arrowY + 10.0f}, 2.0f,
                    Fade(i == 0 ? COLOR_CYAN : COLOR_GOLD, 0.8f));
-        DrawTriangle(Vector2{216.0f, arrowY + 14.0f},
-                     Vector2{221.0f, arrowY + 8.0f},
+        UiKit::drawTriangleSafe(Vector2{216.0f, arrowY + 14.0f},
                      Vector2{211.0f, arrowY + 8.0f},
+                     Vector2{221.0f, arrowY + 8.0f},
                      i == 0 ? COLOR_CYAN : COLOR_GOLD);
     }
 
     DrawLineEx(Vector2{54.0f, 488.0f}, Vector2{378.0f, 488.0f}, 1.0f,
                Fade(COLOR_CYAN, 0.35f));
-    font_.drawHeadingText("ALARM HEAT", 58.0f, 502.0f, 15.0f,
+    font_.drawText(FR_DISPLAY, "ALARM HEAT", 58.0f, 502.0f, TS_LABEL,
                           COLOR_GOLD, 0.4f);
-    font_.drawMonoText("MISTAKES RAISE THE ALERT",
-                       58.0f, 525.0f, 12.0f, UiKit::mutedColor(), 0.1f);
+    font_.drawText(FR_MONO, "MISTAKES RAISE THE ALERT",
+                       58.0f, 525.0f, TS_TAG, UiKit::mutedColor(), 0.1f);
     const Rectangle heatTrack = {58.0f, 547.0f, 316.0f, 18.0f};
     DrawRectangleRounded(heatTrack, 0.4f, 8, COLOR_MUTED);
     const Color heatColors[] = {
@@ -2439,17 +2614,17 @@ void GameApp::drawLegacyInstructions() {
     }
     drawWrapped(font_,
         "At the heat limit, the operation fails. Restart to clear mistakes.",
-        58.0f, 578.0f, 312.0f, 13.0f, UiKit::textColor(), 17.0f);
-    font_.drawMonoText("10 OPERATIONS  //  5 ALGORITHM FAMILIES",
-                       58.0f, 688.0f, 12.0f, COLOR_CYAN, 0.0f);
+        58.0f, 578.0f, 312.0f, TS_TAG, UiKit::textColor(), 17.0f);
+    font_.drawText(FR_MONO, "10 OPERATIONS  //  5 ALGORITHM FAMILIES",
+                       58.0f, 688.0f, TS_TAG, COLOR_CYAN, 0.0f);
 
-    const float centerTitleWidth = font_.measureHeadingText(
-        "ALGORITHM STATE & UI GUIDE", 19.0f, 0.45f);
-    font_.drawHeadingText("ALGORITHM STATE & UI GUIDE",
+    const float centerTitleWidth = font_.measureText(FR_DISPLAY,
+        "ALGORITHM STATE & UI GUIDE", TS_H3, 0.45f);
+    font_.drawText(FR_DISPLAY, "ALGORITHM STATE & UI GUIDE",
         centerPanel.x + (centerPanel.width - centerTitleWidth) * 0.5f,
-        143.0f, 19.0f, RAYWHITE, 0.45f);
-    font_.drawText("State colors show what the algorithm is doing.",
-                   438.0f, 174.0f, 13.0f, UiKit::mutedColor());
+        143.0f, TS_H3, RAYWHITE, 0.45f);
+    font_.drawText(FR_UI, "State colors show what the algorithm is doing.",
+                   438.0f, 174.0f, TS_TAG, UiKit::mutedColor());
 
     const Vector2 treeRoot = {558.0f, 229.0f};
     const Vector2 treeLeft = {508.0f, 281.0f};
@@ -2486,16 +2661,16 @@ void GameApp::drawLegacyInstructions() {
                1.2f, COLOR_CYAN);
     DrawLineEx(Vector2{647.0f, 333.0f}, Vector2{calloutX - 8.0f, 333.0f},
                1.2f, COLOR_RED_ALERT);
-    font_.drawMonoText("CURRENT", calloutX, 221.0f, 12.0f,
+    font_.drawText(FR_MONO, "CURRENT", calloutX, 221.0f, TS_TAG,
                        COLOR_GOLD, 0.0f);
-    font_.drawMonoText("FRONTIER", calloutX, 273.0f, 12.0f,
+    font_.drawText(FR_MONO, "FRONTIER", calloutX, 273.0f, TS_TAG,
                        COLOR_CYAN, 0.0f);
-    font_.drawMonoText("REJECTED", calloutX, 325.0f, 12.0f,
+    font_.drawText(FR_MONO, "REJECTED", calloutX, 325.0f, TS_TAG,
                        COLOR_RED_ALERT, 0.0f);
 
     DrawLineEx(Vector2{430.0f, 358.0f}, Vector2{890.0f, 358.0f}, 1.0f,
                Fade(COLOR_CYAN, 0.28f));
-    font_.drawHeadingText("ROUTE STATE", 438.0f, 369.0f, 13.0f,
+    font_.drawText(FR_DISPLAY, "ROUTE STATE", 438.0f, 369.0f, TS_TAG,
                           COLOR_CYAN, 0.35f);
     const Vector2 routeNodes[] = {
         {472.0f, 453.0f}, {548.0f, 419.0f}, {548.0f, 487.0f},
@@ -2516,9 +2691,9 @@ void GameApp::drawLegacyInstructions() {
             i == 6 || i == 5 ? COLOR_GOLD : COLOR_CYAN;
         drawGuideNode(routeNodes[i], nodeColor, i == 0 || i == 6 ? 12.0f : 10.0f);
     }
-    font_.drawMonoText("START", 449.0f, 470.0f, 12.0f,
+    font_.drawText(FR_MONO, "START", 449.0f, 470.0f, TS_TAG,
                        COLOR_CYAN, 0.0f);
-    font_.drawMonoText("TARGET", 808.0f, 470.0f, 12.0f,
+    font_.drawText(FR_MONO, "TARGET", 808.0f, 470.0f, TS_TAG,
                        COLOR_GOLD, 0.0f);
     DrawLineEx(Vector2{430.0f, 510.0f}, Vector2{890.0f, 510.0f}, 1.0f,
                Fade(COLOR_CYAN, 0.28f));
@@ -2531,31 +2706,31 @@ void GameApp::drawLegacyInstructions() {
     for (int i = 0; i < 3; ++i) {
         const float y = 530.0f + static_cast<float>(i) * 34.0f;
         DrawCircleV(Vector2{449.0f, y + 7.0f}, 5.0f, legendColors[i]);
-        font_.drawMonoText(legendLabels[i], 464.0f, y, 12.0f,
+        font_.drawText(FR_MONO, legendLabels[i], 464.0f, y, TS_TAG,
                            legendColors[i], 0.0f);
     }
 
     float rightTitleSize = 17.0f;
     while (rightTitleSize > 14.0f &&
-           font_.measureHeadingText("INPUTS & OPERATIONS",
+           font_.measureText(FR_DISPLAY, "INPUTS & OPERATIONS",
                rightTitleSize, 0.3f) > rightPanel.width - 24.0f) {
         rightTitleSize -= 1.0f;
     }
-    const float rightTitleWidth = font_.measureHeadingText(
+    const float rightTitleWidth = font_.measureText(FR_DISPLAY,
         "INPUTS & OPERATIONS", rightTitleSize, 0.3f);
-    font_.drawHeadingText("INPUTS & OPERATIONS",
+    font_.drawText(FR_DISPLAY, "INPUTS & OPERATIONS",
         rightPanel.x + (rightPanel.width - rightTitleWidth) * 0.5f,
         143.0f, rightTitleSize, RAYWHITE, 0.3f);
-    font_.drawText("KEYBOARD + MOUSE", 947.0f, 171.0f, 12.0f,
+    font_.drawText(FR_UI, "KEYBOARD + MOUSE", 947.0f, 171.0f, TS_TAG,
                    UiKit::mutedColor());
     const char* inputKeys[] = {
-        "CLICK", "SPACE", "G", "ESC", "F11", "F12", "ACTIONS"
+        "CLICK", "SPACE", "G", "ESC / M", "F11", "F12", "ACTIONS"
     };
     const char* inputDescriptions[] = {
         "Select a graph node or street.",
         "Step once; pause an auto-run.",
         "Run the algorithm automatically.",
-        "Return to the previous screen.",
+        "M returns to the map unless it is a mission action key.",
         "Manually toggle fullscreen.",
         "Save a screenshot.",
         "Use mission-specific action keys."
@@ -2572,16 +2747,16 @@ void GameApp::drawLegacyInstructions() {
         DrawRectangleRounded(keyRect, 0.14f, 6, Fade(keyColor, 0.12f));
         DrawRectangleRoundedLines(keyRect, 0.14f, 6,
                                   Fade(keyColor, 0.75f));
-        const float keyWidth = font_.measureMonoText(
-            inputKeys[i], 12.0f, 0.0f);
-        font_.drawMonoText(inputKeys[i],
+        const float keyWidth = font_.measureText(FR_MONO,
+            inputKeys[i], TS_TAG, 0.0f);
+        font_.drawText(FR_MONO, inputKeys[i],
             keyRect.x + (keyRect.width - keyWidth) * 0.5f,
-            keyRect.y + 8.0f, 12.0f, keyColor, 0.0f);
+            keyRect.y + 8.0f, TS_TAG, keyColor, 0.0f);
         drawWrapped(font_, inputDescriptions[i], 1040.0f, rowY + 12.0f,
-                    194.0f, 13.0f, UiKit::textColor(), 16.0f);
+                    194.0f, TS_TAG, UiKit::textColor(), 16.0f);
     }
-    font_.drawMonoText("AVL LAB: A  //  ENTER TO STEP",
-                       946.0f, 659.0f, 12.0f, COLOR_CYAN, 0.0f);
+    font_.drawText(FR_MONO, "AVL LAB: A  //  ENTER TO STEP",
+                       946.0f, 659.0f, TS_TAG, COLOR_CYAN, 0.0f);
 
     const bool launchHovered = inside(mouse, INSTRUCTIONS_LAUNCH_BUTTON);
     const float launchPulse = 0.5f + 0.5f * std::sin(menuTime_ * 2.5f);
@@ -2604,13 +2779,13 @@ void GameApp::drawLegacyInstructions() {
     const std::string launchLabel = "LAUNCH PRACTICE SIMULATOR";
     float launchFontSize = 21.0f;
     while (launchFontSize > 16.0f &&
-           font_.measureHeadingText(launchLabel, launchFontSize, 0.7f) >
+           font_.measureText(FR_DISPLAY, launchLabel, launchFontSize, 0.7f) >
                launchTextRight - launchTextLeft) {
         launchFontSize -= 1.0f;
     }
-    const float launchLabelWidth = font_.measureHeadingText(
+    const float launchLabelWidth = font_.measureText(FR_DISPLAY,
         launchLabel, launchFontSize, 0.7f);
-    font_.drawHeadingText(launchLabel,
+    font_.drawText(FR_DISPLAY, launchLabel,
         launchTextLeft + (launchTextRight - launchTextLeft -
                          launchLabelWidth) * 0.5f,
         INSTRUCTIONS_LAUNCH_BUTTON.y + 19.0f, launchFontSize,
@@ -2621,10 +2796,10 @@ void GameApp::drawLegacyInstructions() {
     };
     DrawRectangleRounded(enterKey, 0.14f, 6, Fade(COLOR_GOLD, 0.14f));
     DrawRectangleRoundedLines(enterKey, 0.14f, 6, Fade(COLOR_GOLD, 0.72f));
-    const float enterWidth = font_.measureMonoText("ENTER", 12.0f, 0.0f);
-    font_.drawMonoText("ENTER",
+    const float enterWidth = font_.measureText(FR_MONO, "ENTER", TS_TAG, 0.0f);
+    font_.drawText(FR_MONO, "ENTER",
         enterKey.x + (enterKey.width - enterWidth) * 0.5f,
-        enterKey.y + 9.0f, 12.0f, COLOR_GOLD, 0.0f);
+        enterKey.y + 9.0f, TS_TAG, COLOR_GOLD, 0.0f);
 }
 
 void GameApp::drawMap() {
@@ -2663,9 +2838,9 @@ void GameApp::drawMap() {
     Vector2 mouse = ui_.canvasMouse();
     ui_.drawButton(MAP_BACK_BUTTON, "MENU", true,
                    inside(mouse, MAP_BACK_BUTTON), "ESC", font_);
-    font_.drawHeadingText("CAMPAIGN", 178.0f, 13.0f, 27.0f,
+    font_.drawText(FR_DISPLAY, "CAMPAIGN", 178.0f, 13.0f, TS_H2,
                           UiKit::goldColor(), 1.0f);
-    font_.drawHeadingText("OPERATIONS MAP", 179.0f, 48.0f, 19.0f,
+    font_.drawText(FR_DISPLAY, "OPERATIONS MAP", 179.0f, 48.0f, TS_H3,
                           Color{225, 196, 128, 255}, 0.8f);
 
     const Rectangle sectorA = {552.0f, 20.0f, 250.0f, 55.0f};
@@ -2674,33 +2849,33 @@ void GameApp::drawMap() {
     DrawRectangleRounded(sectorA, 0.15f, 8, Color{32, 36, 31, 255});
     DrawRectangleRoundedLines(sectorA, 0.15f, 8,
                               Fade(COLOR_GOLD, 0.92f));
-    font_.drawHeadingText("SECTOR A: VAULT (01-10)",
-        sectorA.x + 15.0f, sectorA.y + 17.0f, 15.0f,
+    font_.drawText(FR_DISPLAY, "SECTOR A: VAULT (01-10)",
+        sectorA.x + 15.0f, sectorA.y + 17.0f, TS_LABEL,
         Color{239, 209, 137, 255}, 0.2f);
     DrawRectangleRounded(sectorB, 0.15f, 8, Color{25, 33, 36, 255});
     DrawRectangleRoundedLines(sectorB, 0.15f, 8,
                               Fade(Color{103, 119, 119, 255}, 0.85f));
-    font_.drawHeadingText("SECTOR B: CITY (LOCKED)",
-        sectorB.x + 14.0f, sectorB.y + 17.0f, 15.0f,
+    font_.drawText(FR_DISPLAY, "SECTOR B: CITY (LOCKED)",
+        sectorB.x + 14.0f, sectorB.y + 17.0f, TS_LABEL,
         Color{164, 174, 170, 255}, 0.2f);
     DrawRectangleRounded(starCounter, 0.15f, 8, Color{25, 32, 31, 255});
     DrawRectangleRoundedLines(starCounter, 0.15f, 8,
                               Fade(COLOR_GOLD, 0.45f));
     const std::string starText = "STARS " +
         std::to_string(progress_.totalStars()) + "/30";
-    const float starTextWidth = font_.measureHeadingText(starText, 18.0f, 0.5f);
-    font_.drawHeadingText(starText,
+    const float starTextWidth = font_.measureText(FR_DISPLAY, starText, TS_BODY, 0.5f);
+    font_.drawText(FR_DISPLAY, starText,
         starCounter.x + (starCounter.width - starTextWidth) * 0.5f,
-        starCounter.y + 17.0f, 18.0f, Color{239, 209, 137, 255}, 0.5f);
+        starCounter.y + 17.0f, TS_BODY, Color{239, 209, 137, 255}, 0.5f);
 
     const Rectangle vaultPanel = {44.0f, 122.0f, 555.0f, 512.0f};
     const Rectangle cityPanel = {758.0f, 122.0f, 480.0f, 512.0f};
     drawFrame(vaultPanel, COLOR_GOLD);
     drawFrame(cityPanel, COLOR_CYAN);
-    font_.drawHeadingText("VAULT OPERATIONS", 70.0f, 139.0f, 18.0f,
+    font_.drawText(FR_DISPLAY, "VAULT OPERATIONS", 70.0f, 139.0f, TS_BODY,
                           Color{234, 213, 160, 255}, 0.6f);
-    font_.drawMonoText("10 MISSIONS  //  SELECT A NODE",
-                       70.0f, 164.0f, 12.0f, UiKit::mutedColor(), 0.3f);
+    font_.drawText(FR_MONO, "10 MISSIONS  //  SELECT A NODE",
+                       70.0f, 164.0f, TS_TAG, UiKit::mutedColor(), 0.3f);
     DrawLineEx(Vector2{67.0f, 187.0f}, Vector2{576.0f, 187.0f},
                1.0f, Fade(COLOR_CYAN, 0.28f));
 
@@ -2741,24 +2916,58 @@ void GameApp::drawMap() {
         const std::string number = level < 9
             ? "0" + std::to_string(level + 1)
             : std::to_string(level + 1);
-        const float numberWidth = font_.measureMonoText(number, 16.0f, 0.4f);
-        font_.drawMonoText(number, center.x - numberWidth * 0.5f,
-                           center.y - 9.0f, 16.0f,
+        const float numberWidth = font_.measureText(FR_MONO, number, TS_SMALL, 0.4f);
+        font_.drawText(FR_MONO, number, center.x - numberWidth * 0.5f,
+                           center.y - 9.0f, TS_SMALL,
                            selected ? RAYWHITE :
                            cleared ? Color{140, 239, 193, 255} :
                                      Color{165, 212, 217, 255}, 0.4f);
-        const std::string title = ui_.fitText(info.title, 94.0f, 12.0f, font_);
-        const float titleWidth = font_.measureText(title, 12.0f);
-        font_.drawText(title, center.x - titleWidth * 0.5f,
-                       center.y + 37.0f, 12.0f,
-                       selected ? Color{246, 219, 158, 255} :
-                                  Color{169, 185, 183, 255});
+        std::string firstTitleLine = info.title;
+        std::string secondTitleLine;
+        const float titleWidth = font_.measureText(
+            FR_UI, firstTitleLine, TS_TAG);
+        if (titleWidth > 100.0f) {
+            float bestBalance = 100000.0f;
+            std::string::size_type split = info.title.find(' ');
+            while (split != std::string::npos) {
+                const std::string first = info.title.substr(0, split);
+                const std::string second = info.title.substr(split + 1);
+                const float firstWidth = font_.measureText(
+                    FR_UI, first, TS_TAG);
+                const float secondWidth = font_.measureText(
+                    FR_UI, second, TS_TAG);
+                if (firstWidth <= 100.0f && secondWidth <= 100.0f) {
+                    const float balance = firstWidth > secondWidth
+                        ? firstWidth - secondWidth : secondWidth - firstWidth;
+                    if (balance < bestBalance) {
+                        bestBalance = balance;
+                        firstTitleLine = first;
+                        secondTitleLine = second;
+                    }
+                }
+                split = info.title.find(' ', split + 1);
+            }
+        }
+        const Color titleColor = selected
+            ? Color{246, 219, 158, 255} : Color{169, 185, 183, 255};
+        if (secondTitleLine.empty()) {
+            font_.drawTextCentered(FR_UI, firstTitleLine,
+                Rectangle{center.x - 50.0f, center.y + 36.0f, 100.0f, 20.0f},
+                TS_TAG, titleColor);
+        } else {
+            font_.drawTextCentered(FR_UI, firstTitleLine,
+                Rectangle{center.x - 50.0f, center.y + 31.0f, 100.0f, 20.0f},
+                TS_TAG, titleColor);
+            font_.drawTextCentered(FR_UI, secondTitleLine,
+                Rectangle{center.x - 50.0f, center.y + 50.0f, 100.0f, 20.0f},
+                TS_TAG, titleColor);
+        }
     }
 
-    font_.drawHeadingText("CITY NETWORK", 786.0f, 139.0f, 18.0f,
+    font_.drawText(FR_DISPLAY, "CITY NETWORK", 786.0f, 139.0f, TS_BODY,
                           Color{161, 197, 197, 255}, 0.6f);
-    font_.drawMonoText("SECTOR B  //  EXPANSION PREVIEW",
-                       786.0f, 164.0f, 12.0f, UiKit::mutedColor(), 0.3f);
+    font_.drawText(FR_MONO, "SECTOR B  //  EXPANSION PREVIEW",
+                       786.0f, 164.0f, TS_TAG, UiKit::mutedColor(), 0.3f);
     DrawLineEx(Vector2{782.0f, 187.0f}, Vector2{1216.0f, 187.0f},
                1.0f, Fade(COLOR_CYAN, 0.24f));
     const Vector2 cityNodes[] = {
@@ -2794,14 +3003,13 @@ void GameApp::drawMap() {
     DrawRectangleRounded(Rectangle{985.0f, 306.0f, 28.0f, 22.0f},
                          0.12f, 6, Color{141, 160, 156, 255});
     DrawCircleV(Vector2{999.0f, 316.0f}, 2.2f, Color{17, 26, 28, 255});
-    font_.drawHeadingText("CITY SECTOR LOCKED",
-        875.0f, 340.0f, 16.0f, Color{204, 214, 208, 255}, 0.4f);
+    font_.drawText(FR_DISPLAY, "CITY SECTOR LOCKED",
+        875.0f, 340.0f, TS_SMALL, Color{204, 214, 208, 255}, 0.4f);
     const std::string preview = "This build includes 10 Vault missions.";
-    const float previewWidth = font_.measureText(preview, 12.0f);
-    font_.drawText(preview, 999.0f - previewWidth * 0.5f, 374.0f,
-                   12.0f, Color{153, 170, 168, 255});
-    font_.drawMonoText("CITY OPERATIONS ARE NOT AVAILABLE YET",
-        841.0f, 525.0f, 12.0f, Color{154, 174, 172, 255}, 0.3f);
+    const float previewWidth = font_.measureText(FR_UI, preview, TS_TAG);
+    font_.drawText(FR_UI, preview, 999.0f - previewWidth * 0.5f, 374.0f, TS_TAG, Color{153, 170, 168, 255});
+    font_.drawText(FR_MONO, "CITY OPERATIONS ARE NOT AVAILABLE YET",
+        841.0f, 525.0f, TS_TAG, Color{154, 174, 172, 255}, 0.3f);
 
     DrawRectangleGradientV(0, 630, 1280, 170,
                            Color{11, 19, 21, 255},
@@ -2820,13 +3028,12 @@ void GameApp::drawMap() {
                               Fade(Color{99, 121, 117, 255}, 0.9f));
     const std::string selectedTitle = "SELECTED: MISSION " + missionNumber +
         "  //  " + selectedInfo.title;
-    const std::string fittedTitle = ui_.fitText(selectedTitle, 842.0f,
-                                                 19.0f, font_);
-    font_.drawHeadingText(fittedTitle, 43.0f, 699.0f, 19.0f,
+    const std::string fittedTitle = ui_.fitText(selectedTitle, 842.0f, TS_H3, font_);
+    font_.drawText(FR_DISPLAY, fittedTitle, 43.0f, 699.0f, TS_H3,
                           Color{224, 232, 224, 255}, 0.5f);
     const std::string algorithmLabel = "ALGORITHM: " + selectedInfo.algorithm;
-    font_.drawMonoText(ui_.fitText(algorithmLabel, 842.0f, 12.0f, font_),
-        44.0f, 729.0f, 12.0f, Color{143, 208, 206, 255}, 0.2f);
+    font_.drawText(FR_MONO, ui_.fitText(algorithmLabel, 842.0f, TS_TAG, font_),
+        44.0f, 729.0f, TS_TAG, Color{143, 208, 206, 255}, 0.2f);
     const bool launchHovered = inside(mouse, MAP_LAUNCH_BUTTON);
     const float launchPulse = 0.78f + 0.22f * std::sin(menuTime_ * 3.0f);
     DrawRectangleRounded(MAP_LAUNCH_BUTTON, 0.14f, 8,
@@ -2834,13 +3041,13 @@ void GameApp::drawMap() {
     DrawRectangleRoundedLines(MAP_LAUNCH_BUTTON, 0.14f, 8,
         Fade(COLOR_GOLD, launchHovered ? 1.0f : launchPulse));
     const std::string launchLabel = "OPEN BRIEFING  [ENTER]";
-    const float launchWidth = font_.measureHeadingText(launchLabel, 17.0f, 0.4f);
-    font_.drawHeadingText(launchLabel,
+    const float launchWidth = font_.measureText(FR_DISPLAY, launchLabel, TS_BODY, 0.4f);
+    font_.drawText(FR_DISPLAY, launchLabel,
         MAP_LAUNCH_BUTTON.x + (MAP_LAUNCH_BUTTON.width - launchWidth) * 0.5f,
-        MAP_LAUNCH_BUTTON.y + 22.0f, 17.0f,
+        MAP_LAUNCH_BUTTON.y + 22.0f, TS_BODY,
         Color{242, 207, 123, 255}, 0.4f);
-    font_.drawMonoText("ARROWS TO SELECT   //   ESC TO MENU",
-        41.0f, 764.0f, 12.0f, Color{153, 170, 168, 255}, 0.2f);
+    font_.drawText(FR_MONO, "ARROWS TO SELECT   //   ESC TO MENU",
+        41.0f, 764.0f, TS_TAG, Color{153, 170, 168, 255}, 0.2f);
 }
 
 void GameApp::drawLevel() {
@@ -2854,36 +3061,33 @@ void GameApp::drawLevel() {
                            Color{10, 17, 20, 255});
     DrawLineEx(Vector2{0.0f, 96.0f}, Vector2{1280.0f, 96.0f},
                2.0f, Color{103, 116, 111, 255});
+    const std::string mapKey = !briefing_ &&
+        hasEnabledContextKey(KEY_M) ? "" : "M";
     ui_.drawButton(LEVEL_BACK_BUTTON, "MAP", true,
-        inside(ui_.canvasMouse(), LEVEL_BACK_BUTTON), "ESC", font_);
+        inside(ui_.canvasMouse(), LEVEL_BACK_BUTTON), mapKey, font_);
     ui_.drawButton(LEVEL_GUIDE_BUTTON, "GUIDE", true,
         inside(ui_.canvasMouse(), LEVEL_GUIDE_BUTTON), "?", font_);
-    font_.drawHeadingText(ui_.fitText("MISSION " + info.id + ": " +
-        info.title, 610.0f, 24.0f, font_), 292.0f, 17.0f, 24.0f,
+    font_.drawText(FR_DISPLAY_BOLD, ui_.fitText("MISSION " + info.id + ": " +
+        info.title, 610.0f, TS_H2, font_), 292.0f, 17.0f, TS_H2,
         UiKit::goldColor(), 0.7f);
-    font_.drawText(ui_.fitText(scene_.stageText, 600.0f, 13.0f, font_),
-        294.0f, 55.0f, 13.0f, UiKit::tealColor());
+    font_.drawText(FR_UI, ui_.fitText(scene_.stageText, 600.0f, TS_TAG, font_),
+        294.0f, 55.0f, TS_TAG, UiKit::tealColor());
     const std::string heatText = "HEAT " +
         std::to_string(controller_->score().heat()) + "/" +
         std::to_string(controller_->score().heatCapacity());
-    font_.drawHeadingText(heatText, 914.0f, 23.0f, 13.0f,
+    font_.drawText(FR_DISPLAY, heatText, 914.0f, 23.0f, TS_TAG,
                           UiKit::coralColor(), 0.2f);
-    font_.drawHeadingText("MISTAKES " +
-        std::to_string(controller_->score().mistakes()), 1036.0f, 23.0f,
-        13.0f, UiKit::coralColor(), 0.2f);
-    font_.drawMonoText(formatDuration(missionElapsed_), 1175.0f, 24.0f,
-                       16.0f, UiKit::textColor(), 0.2f);
+    font_.drawText(FR_DISPLAY, "MISTAKES " +
+        std::to_string(controller_->score().mistakes()), 1036.0f, 23.0f, TS_TAG, UiKit::coralColor(), 0.2f);
+    font_.drawText(FR_MONO, formatDuration(missionElapsed_), 1175.0f, 24.0f, TS_SMALL, UiKit::textColor(), 0.2f);
 
     ui_.drawPanel(Rectangle{48.0f, 122.0f, 400.0f, 516.0f},
-                  "MISSION INTEL", font_);
-    font_.drawText("OBJECTIVE", 64.0f, 169.0f, 14.0f, UiKit::goldColor());
-    const float objectiveBottom = drawWrapped(font_, info.objective,
-        64.0f, 190.0f, 368.0f, 13.0f, UiKit::textColor(), 17.0f);
-    const float promptY = std::max(247.0f, objectiveBottom + 10.0f);
-    font_.drawText("CURRENT TASK", 64.0f, promptY, 14.0f, UiKit::tealColor());
-    drawWrapped(font_, scene_.prompt, 64.0f, promptY + 22.0f, 368.0f,
-                12.0f, UiKit::textColor(), 16.0f);
-    statePanel_.draw(Rectangle{48.0f, 335.0f, 400.0f, 303.0f}, scene_);
+                  "NEXT MOVE", font_);
+    const float promptBottom = drawWrapped(font_, scene_.prompt,
+        64.0f, 169.0f, 368.0f, TS_TAG, UiKit::textColor(), 17.0f);
+    const float stateTop = maxValue(238.0f, promptBottom + 10.0f);
+    statePanel_.draw(
+        Rectangle{48.0f, stateTop, 400.0f, 638.0f - stateTop}, scene_);
 
     renderer_.drawGraph(GRAPH_PANEL, controller_->graph(), scene_);
     const char* speeds[] = {"SLOW", "NORMAL", "FAST"};
@@ -2895,7 +3099,18 @@ void GameApp::drawLevel() {
     for (int i = 0; i < scene_.buttons.size(); ++i) {
         Rectangle rect = contextualButtonRect(i);
         const ActionButton& button = scene_.buttons[i];
-        ui_.drawButton(rect, button.label, button.enabled, inside(mouse, rect),
+        std::string label = button.label;
+        if (currentLevel_ == 0 && scene_.stageText == "Question 4/7" &&
+            button.id >= ACT_OPTION_0 && button.id <= ACT_OPTION_3) {
+            const char* matrixOptions[] = {
+                "Docks->Mall=1; Mall->Docks=0",
+                "Mall->Docks=0; Docks->Mall=1",
+                "Mall->Docks=1; Docks->Mall=1",
+                "Mall->Docks=1; Docks->Mall=0"
+            };
+            label = matrixOptions[button.id - ACT_OPTION_0];
+        }
+        ui_.drawButton(rect, label, button.enabled, inside(mouse, rect),
                        button.key, font_);
     }
     ui_.drawButton(LEVEL_RUN_BUTTON,
@@ -2911,8 +3126,8 @@ void GameApp::drawLevel() {
                          0.12f, 8, UiKit::panelColor());
     DrawRectangleRoundedLines(Rectangle{646.0f, 718.0f, 612.0f, 46.0f},
                               0.12f, 8, UiKit::borderColor());
-    font_.drawText(ui_.fitText(controller_->message(), 584.0f, 13.0f, font_),
-                   660.0f, 733.0f, 13.0f, UiKit::textColor());
+    font_.drawText(FR_UI, ui_.fitText(controller_->message(), 584.0f, TS_TAG, font_),
+                   660.0f, 733.0f, TS_TAG, UiKit::textColor());
     if (briefing_) {
         drawBriefing();
     }
@@ -2928,16 +3143,17 @@ void GameApp::drawBriefing() {
                1.0f, Fade(COLOR_GOLD, 0.34f));
     const Rectangle back = BRIEFING_TOP_BACK_BUTTON;
     ui_.drawButton(back, "MAP", true, inside(ui_.canvasMouse(), back),
-                   "ESC", font_);
-    font_.drawHeadingText("MISSION BRIEFING", 184.0f, 28.0f, 29.0f,
-                          UiKit::goldColor(), 0.8f);
+                   "M", font_);
+    font_.drawTextCentered(FR_DISPLAY_BOLD, "MISSION BRIEFING",
+        Rectangle{170.0f, 16.0f, 850.0f, 62.0f}, TS_H3,
+        UiKit::goldColor());
     const std::string starsText = "STARS " +
         std::to_string(progress_.totalStars()) + "/30";
-    font_.drawHeadingText(starsText, 1082.0f, 34.0f, 19.0f,
+    font_.drawText(FR_DISPLAY, starsText, 1082.0f, 34.0f, TS_H3,
                           Color{239, 209, 137, 255}, 0.5f);
 
-    const Rectangle briefingPanel = {50.0f, 132.0f, 530.0f, 500.0f};
-    const Rectangle quickCard = {765.0f, 132.0f, 470.0f, 382.0f};
+    const Rectangle briefingPanel = {50.0f, 132.0f, 550.0f, 500.0f};
+    const Rectangle quickCard = {620.0f, 132.0f, 612.0f, 500.0f};
     const auto drawFrame = [](Rectangle rect, Color accent) {
         DrawRectangleRounded(
             Rectangle{rect.x + 5.0f, rect.y + 7.0f, rect.width, rect.height},
@@ -2956,43 +3172,49 @@ void GameApp::drawBriefing() {
         info.actTitle;
     DrawRectangleRounded(Rectangle{76.0f, 154.0f, 466.0f, 34.0f},
                          0.16f, 8, Color{100, 77, 31, 255});
-    font_.drawHeadingText(ui_.fitText(missionLine, 440.0f, 14.0f, font_),
-        88.0f, 162.0f, 14.0f, Color{255, 239, 193, 255}, 0.3f);
-    font_.drawHeadingText(ui_.fitText(info.title, 474.0f, 22.0f, font_),
-        76.0f, 205.0f, 22.0f, Color{232, 236, 228, 255}, 0.4f);
-    font_.drawText(ui_.fitText(info.algorithm, 465.0f, 15.0f, font_),
-        76.0f, 239.0f, 15.0f, Color{76, 222, 226, 255});
-    font_.drawHeadingText("HEIST BRIEFING", 76.0f, 274.0f, 17.0f,
+    font_.drawText(FR_DISPLAY, ui_.fitText(missionLine, 440.0f, TS_TAG, font_),
+        88.0f, 162.0f, TS_TAG, Color{255, 239, 193, 255}, 0.3f);
+    font_.drawText(FR_DISPLAY_BOLD, ui_.fitText(info.title, 474.0f, TS_H3, font_),
+        76.0f, 205.0f, TS_H3, Color{232, 236, 228, 255}, 0.4f);
+    font_.drawText(FR_UI, ui_.fitText(info.algorithm, 465.0f, TS_LABEL, font_),
+        76.0f, 239.0f, TS_LABEL, Color{76, 222, 226, 255});
+    font_.drawText(FR_DISPLAY, "HEIST BRIEFING", 76.0f, 274.0f, TS_BODY,
                           Color{79, 212, 219, 255}, 0.5f);
-    float missionEnd = drawWrapped(font_, info.mission, 76.0f, 299.0f,
-        465.0f, 14.0f, UiKit::textColor(), 18.0f);
-    float objectiveHeadingY = std::max(383.0f, missionEnd + 9.0f);
-    font_.drawHeadingText("MISSION OBJECTIVE", 76.0f, objectiveHeadingY,
-                          16.0f, Color{79, 212, 219, 255}, 0.4f);
-    float objectiveEnd = drawWrapped(font_, info.objective, 76.0f,
-        objectiveHeadingY + 25.0f, 465.0f, 14.0f, UiKit::textColor(), 18.0f);
-    const float thresholdsY = std::max(526.0f, objectiveEnd + 11.0f);
-    font_.drawHeadingText("STAR THRESHOLDS", 76.0f, thresholdsY,
-                          15.0f, Color{79, 212, 219, 255}, 0.4f);
+    const float missionHeight = static_cast<float>(font_.drawTextWrapped(
+        FR_UI, info.mission, Rectangle{76.0f, 299.0f, 465.0f, 80.0f},
+        TS_LABEL, UiKit::textColor(), 1.27f));
+    const float missionEnd = 299.0f + missionHeight;
+    float objectiveHeadingY = maxValue(383.0f, missionEnd + 9.0f);
+    font_.drawText(FR_DISPLAY, "MISSION OBJECTIVE", 76.0f, objectiveHeadingY, TS_SMALL, Color{79, 212, 219, 255}, 0.4f);
+    const float objectiveTextY = objectiveHeadingY + 25.0f;
+    const float objectiveHeight = static_cast<float>(font_.drawTextWrapped(
+        FR_UI, info.objective,
+        Rectangle{76.0f, objectiveTextY, 465.0f,
+                  maxValue(0.0f, 510.0f - objectiveTextY)},
+        TS_LABEL, UiKit::textColor(), 1.27f));
+    const float objectiveEnd = objectiveTextY + objectiveHeight;
+    const float thresholdsY = minValue(535.0f,
+        maxValue(526.0f, objectiveEnd + 11.0f));
+    font_.drawText(FR_DISPLAY, "STAR THRESHOLDS", 76.0f, thresholdsY, TS_LABEL, Color{79, 212, 219, 255}, 0.4f);
     ui_.drawStars(122, static_cast<int>(thresholdsY + 43.0f), 3, 14.0f);
     const std::string thresholdText = info.isRoute
         ? "3: optimal, no assists  |  2: within 125%, <=1 event"
         : "3: no mistakes or assists  |  2: up to 2 events";
-    font_.drawText(ui_.fitText(thresholdText, 410.0f, 12.0f, font_),
-        160.0f, thresholdsY + 37.0f, 12.0f, UiKit::textColor());
-    font_.drawText(ui_.fitText("Heat limit: " +
+    font_.drawText(FR_UI, ui_.fitText(thresholdText, 410.0f, TS_TAG, font_),
+        160.0f, thresholdsY + 37.0f, TS_TAG, UiKit::textColor());
+    font_.drawText(FR_UI, ui_.fitText("Heat limit: " +
         std::to_string(controller_->score().heatCapacity()) +
-        "  //  Complexity: " + info.complexity, 465.0f, 12.0f, font_),
-        76.0f, thresholdsY + 62.0f, 12.0f, UiKit::mutedColor());
+        "  //  Complexity: " + info.complexity, 465.0f, TS_TAG, font_),
+        76.0f, thresholdsY + 62.0f, TS_TAG, UiKit::mutedColor());
 
-    font_.drawHeadingText("LIVE ALGORITHM QUICK-CARD",
-        795.0f, 153.0f, 17.0f, Color{234, 213, 160, 255}, 0.5f);
-    renderer_.drawGraph(Rectangle{790.0f, 192.0f, 420.0f, 238.0f},
-                        controller_->graph(), scene_);
-    font_.drawText(ui_.fitText(info.concepts, 408.0f, 13.0f, font_),
-        794.0f, 443.0f, 13.0f, Color{154, 193, 194, 255});
-    font_.drawMonoText("CURRENT MISSION STATE",
-        794.0f, 470.0f, 12.0f, UiKit::mutedColor(), 0.3f);
+    font_.drawText(FR_DISPLAY, "LIVE ALGORITHM QUICK-CARD",
+        650.0f, 153.0f, TS_BODY, Color{234, 213, 160, 255}, 0.5f);
+    renderer_.drawSceneFit(Rectangle{642.0f, 192.0f, 568.0f, 238.0f},
+                           controller_->graph(), scene_);
+    font_.drawText(FR_UI, ui_.fitText(info.concepts, 530.0f, TS_TAG, font_),
+        650.0f, 443.0f, TS_TAG, Color{154, 193, 194, 255});
+    font_.drawText(FR_MONO, "CURRENT MISSION STATE",
+        650.0f, 470.0f, TS_TAG, UiKit::mutedColor(), 0.3f);
     const float footerY = 640.0f;
     DrawRectangleGradientV(0, 632, 1280, 168,
                            Color{17, 26, 29, 255}, Color{8, 13, 16, 255});
@@ -3004,8 +3226,8 @@ void GameApp::drawBriefing() {
         inside(ui_.canvasMouse(), backButton), "", font_);
     ui_.drawButton(engageButton, "ENGAGE MISSION  [ENTER]", true,
         inside(ui_.canvasMouse(), engageButton), "", font_);
-    font_.drawMonoText("REVIEW THE OBJECTIVE, THEN ENGAGE",
-        360.0f, footerY + 22.0f, 12.0f, Color{155, 176, 173, 255}, 0.3f);
+    font_.drawText(FR_MONO, "REVIEW THE OBJECTIVE, THEN ENGAGE",
+        360.0f, footerY + 22.0f, TS_TAG, Color{155, 176, 173, 255}, 0.3f);
 }
 
 void GameApp::drawReferenceArtwork(int index) const {
@@ -3035,18 +3257,16 @@ void GameApp::drawResult() {
                2.0f, Color{103, 116, 111, 255});
     const Rectangle back = RESULT_TOP_BACK_BUTTON;
     ui_.drawButton(back, "MAP", true, inside(ui_.canvasMouse(), back),
-                   "ESC", font_);
+                   "M", font_);
     const std::string header = "MISSION " + info.id + ": " +
         (cleared ? "DISTRICT CLEARED" : "OPERATION FAILED");
-    font_.drawHeadingText(ui_.fitText(header, 650.0f, 24.0f, font_),
-        180.0f, 25.0f, 24.0f,
+    font_.drawText(FR_DISPLAY, ui_.fitText(header, 650.0f, TS_H2, font_),
+        180.0f, 25.0f, TS_H2,
         cleared ? UiKit::greenColor() : UiKit::coralColor(), 0.6f);
-    font_.drawHeadingText("HEAT " +
+    font_.drawText(FR_DISPLAY, "HEAT " +
         std::to_string(controller_->score().heat()) + "/" +
-        std::to_string(controller_->score().heatCapacity()), 880.0f, 27.0f,
-        13.0f, UiKit::coralColor(), 0.2f);
-    font_.drawMonoText(formatDuration(missionElapsed_), 1150.0f, 25.0f,
-                       16.0f, UiKit::textColor(), 0.2f);
+        std::to_string(controller_->score().heatCapacity()), 880.0f, 27.0f, TS_TAG, UiKit::coralColor(), 0.2f);
+    font_.drawText(FR_MONO, formatDuration(missionElapsed_), 1150.0f, 25.0f, TS_SMALL, UiKit::textColor(), 0.2f);
 
     const Rectangle reportPanel = {292.0f, 122.0f, 696.0f, 500.0f};
     DrawRectangleRounded(Rectangle{reportPanel.x + 5.0f, reportPanel.y + 7.0f,
@@ -3063,58 +3283,56 @@ void GameApp::drawResult() {
     ui_.drawStars(640, 172, controller_->stars(), 17.0f);
     const std::string resultTitle = cleared ? "MISSION ACCOMPLISHED"
                                             : "MISSION FAILED";
-    const float resultTitleWidth = font_.measureHeadingText(resultTitle, 27.0f, 0.7f);
-    font_.drawHeadingText(resultTitle,
-        (CANVAS_WIDTH - resultTitleWidth) * 0.5f, 211.0f, 27.0f,
+    const float resultTitleWidth = font_.measureText(FR_DISPLAY, resultTitle, TS_H2, 0.7f);
+    font_.drawText(FR_DISPLAY, resultTitle,
+        (CANVAS_WIDTH - resultTitleWidth) * 0.5f, 211.0f, TS_H2,
         cleared ? Color{230, 194, 109, 255} : UiKit::coralColor(), 0.7f);
-    const float titleWidth = font_.measureText(info.title, 15.0f);
-    font_.drawText(info.title, (CANVAS_WIDTH - titleWidth) * 0.5f,
-                   251.0f, 15.0f, UiKit::tealColor());
+    const float titleWidth = font_.measureText(FR_UI, info.title, TS_LABEL);
+    font_.drawText(FR_UI, info.title, (CANVAS_WIDTH - titleWidth) * 0.5f,
+                   251.0f, TS_LABEL, UiKit::tealColor());
 
     DrawLineEx(Vector2{324.0f, 283.0f}, Vector2{956.0f, 283.0f},
                1.0f, Fade(COLOR_CYAN, 0.3f));
-    font_.drawHeadingText("MISTAKES", 332.0f, 299.0f, 13.0f,
+    font_.drawText(FR_DISPLAY, "MISTAKES", 332.0f, 299.0f, TS_TAG,
                           UiKit::tealColor(), 0.2f);
-    font_.drawHeadingText("ASSISTS USED", 654.0f, 299.0f, 13.0f,
+    font_.drawText(FR_DISPLAY, "ASSISTS USED", 654.0f, 299.0f, TS_TAG,
                           UiKit::tealColor(), 0.2f);
-    font_.drawText(std::to_string(controller_->score().mistakes()),
-                   332.0f, 323.0f, 23.0f, UiKit::textColor());
-    font_.drawText(std::to_string(controller_->score().assists()),
-                   654.0f, 323.0f, 23.0f, UiKit::textColor());
-    font_.drawHeadingText("HEAT", 332.0f, 355.0f, 13.0f,
+    font_.drawText(FR_UI, std::to_string(controller_->score().mistakes()),
+                   332.0f, 323.0f, TS_H2, UiKit::textColor());
+    font_.drawText(FR_UI, std::to_string(controller_->score().assists()),
+                   654.0f, 323.0f, TS_H2, UiKit::textColor());
+    font_.drawText(FR_DISPLAY, "HEAT", 332.0f, 355.0f, TS_TAG,
                           UiKit::tealColor(), 0.2f);
-    font_.drawHeadingText("TIME ELAPSED", 654.0f, 355.0f, 13.0f,
+    font_.drawText(FR_DISPLAY, "TIME ELAPSED", 654.0f, 355.0f, TS_TAG,
                           UiKit::tealColor(), 0.2f);
-    font_.drawText(std::to_string(controller_->score().heat()) + " / " +
+    font_.drawText(FR_UI, std::to_string(controller_->score().heat()) + " / " +
                    std::to_string(controller_->score().heatCapacity()),
-                   332.0f, 379.0f, 18.0f, UiKit::textColor());
-    font_.drawText(formatDuration(missionElapsed_), 654.0f, 379.0f,
-                   18.0f, UiKit::textColor());
+                   332.0f, 379.0f, TS_BODY, UiKit::textColor());
+    font_.drawText(FR_UI, formatDuration(missionElapsed_), 654.0f, 379.0f, TS_BODY, UiKit::textColor());
 
     Rectangle verification = {320.0f, 421.0f, 640.0f, 198.0f};
     DrawRectangleRounded(verification, 0.045f, 8,
                          Color{10, 29, 29, 255});
     DrawRectangleRoundedLines(verification, 0.045f, 8,
         Fade(cleared ? UiKit::greenColor() : UiKit::coralColor(), 0.82f));
-    font_.drawHeadingText("ALGORITHM VERIFICATION",
-        340.0f, 435.0f, 15.0f,
+    font_.drawText(FR_DISPLAY, "ALGORITHM VERIFICATION",
+        340.0f, 435.0f, TS_LABEL,
         cleared ? UiKit::greenColor() : UiKit::coralColor(), 0.3f);
     const std::string answer = ui_.fitText(controller_->referenceAnswer(),
-                                           598.0f, 12.0f, font_);
-    font_.drawText(answer, 340.0f, 462.0f, 12.0f, UiKit::textColor());
-    const std::string explanation = ui_.fitText(info.explanation, 598.0f,
-                                                 12.0f, font_);
-    font_.drawText(explanation, 340.0f, 488.0f, 12.0f, UiKit::mutedColor());
+                                           598.0f, TS_TAG, font_);
+    font_.drawText(FR_UI, answer, 340.0f, 462.0f, TS_TAG, UiKit::textColor());
+    const std::string explanation = ui_.fitText(info.explanation, 598.0f, TS_TAG, font_);
+    font_.drawText(FR_UI, explanation, 340.0f, 488.0f, TS_TAG, UiKit::mutedColor());
     if (controller_->score().autoRunUsed()) {
-        font_.drawText("Auto-run was used; stars are capped at one.",
-                       340.0f, 518.0f, 12.0f, UiKit::coralColor());
+        font_.drawText(FR_UI, "Auto-run was used; stars are capped at one.",
+                       340.0f, 518.0f, TS_TAG, UiKit::coralColor());
     }
     if (currentLevel_ == 2) {
-        font_.drawText("Route cost: " +
+        font_.drawText(FR_UI, "Route cost: " +
                        std::to_string(controller_->score().routeCost()) +
                        "  //  Reference: " +
                        std::to_string(controller_->score().referenceCost()),
-                       340.0f, 542.0f, 12.0f, UiKit::tealColor());
+                       340.0f, 542.0f, TS_TAG, UiKit::tealColor());
     }
 
     ValidationReport validationReport = controller_->finalValidation();
@@ -3124,9 +3342,9 @@ void GameApp::drawResult() {
             ++passed;
         }
     }
-    font_.drawText("VALIDATION CHECKS: " + std::to_string(passed) + "/" +
+    font_.drawText(FR_UI, "VALIDATION CHECKS: " + std::to_string(passed) + "/" +
         std::to_string(validationReport.total()) + "   //   " + info.complexity,
-        340.0f, 588.0f, 12.0f,
+        340.0f, 588.0f, TS_TAG,
         passed == validationReport.total()
             ? UiKit::greenColor() : UiKit::coralColor());
 
@@ -3156,7 +3374,7 @@ void GameApp::drawSurvivalTree(int node, float x, float y, float offset) {
     }
     const SurvivalNode& current = survivalNodes_[node];
     const Vector2 center = {x, y};
-    const float nextOffset = std::max(28.0f, offset * 0.52f);
+    const float nextOffset = maxValue(28.0f, offset * 0.52f);
     if (current.left != NONE) {
         const Vector2 child = {x - offset, y + 78.0f};
         DrawLineEx(center, child, 4.0f, Fade(COLOR_CYAN, 0.42f));
@@ -3176,8 +3394,8 @@ void GameApp::drawSurvivalTree(int node, float x, float y, float offset) {
     DrawCircleLines(static_cast<int>(x), static_cast<int>(y), 27.0f,
                     Fade(accent, active ? 0.98f : 0.78f));
     const std::string value = std::to_string(current.value);
-    const float width = font_.measureMonoText(value, 16.0f, 0.2f);
-    font_.drawMonoText(value, x - width * 0.5f, y - 9.0f, 16.0f,
+    const float width = font_.measureText(FR_MONO, value, TS_SMALL, 0.2f);
+    font_.drawText(FR_MONO, value, x - width * 0.5f, y - 9.0f, TS_SMALL,
                        active ? RAYWHITE : Color{193, 221, 219, 255}, 0.2f);
 }
 
@@ -3193,16 +3411,15 @@ void GameApp::drawSurvival() {
     ui_.drawButton(SURVIVAL_PAUSE_BUTTON,
         survivalPaused_ ? "RESUME" : "PAUSE", true,
         inside(mouse, SURVIVAL_PAUSE_BUTTON), "P", font_);
-    font_.drawHeadingText("ENDLESS SURVIVAL", 298.0f, 15.0f, 25.0f,
+    font_.drawText(FR_DISPLAY, "ENDLESS SURVIVAL", 298.0f, 15.0f, TS_H2,
                           UiKit::goldColor(), 0.6f);
-    font_.drawText("BST INSERTION / DELETION PROTOCOL",
-        300.0f, 52.0f, 14.0f, UiKit::tealColor());
-    font_.drawHeadingText("SCORE " + std::to_string(survivalScore_ * 100),
-        780.0f, 25.0f, 14.0f, Color{232, 198, 119, 255}, 0.3f);
-    font_.drawMonoText(formatDuration(survivalElapsed_), 962.0f, 26.0f,
-                       16.0f, UiKit::textColor(), 0.2f);
-    font_.drawHeadingText("NEXT " +
-        formatDuration(survivalDeadline_), 1112.0f, 25.0f, 14.0f,
+    font_.drawText(FR_UI, "BST INSERTION / DELETION PROTOCOL",
+        300.0f, 52.0f, TS_TAG, UiKit::tealColor());
+    font_.drawText(FR_DISPLAY, "SCORE " + std::to_string(survivalScore_ * 100),
+        780.0f, 25.0f, TS_TAG, Color{232, 198, 119, 255}, 0.3f);
+    font_.drawText(FR_MONO, formatDuration(survivalElapsed_), 962.0f, 26.0f, TS_SMALL, UiKit::textColor(), 0.2f);
+    font_.drawText(FR_DISPLAY, "NEXT " +
+        formatDuration(survivalDeadline_), 1112.0f, 25.0f, TS_TAG,
         UiKit::coralColor(), 0.2f);
 
     const Rectangle queuePanel = {20.0f, 114.0f, 310.0f, 532.0f};
@@ -3221,33 +3438,33 @@ void GameApp::drawSurvival() {
     };
     drawFrame(queuePanel, COLOR_GOLD);
     drawFrame(treePanel, COLOR_CYAN);
-    font_.drawHeadingText("OPERATION QUEUE", 42.0f, 134.0f, 17.0f,
+    font_.drawText(FR_DISPLAY, "OPERATION QUEUE", 42.0f, 134.0f, TS_BODY,
                           Color{224, 228, 219, 255}, 0.4f);
     DrawLineEx(Vector2{40.0f, 165.0f}, Vector2{310.0f, 165.0f},
                1.0f, Fade(COLOR_CYAN, 0.32f));
-    font_.drawText("CURRENT TASK", 42.0f, 188.0f, 13.0f, UiKit::tealColor());
+    font_.drawText(FR_UI, "CURRENT TASK", 42.0f, 188.0f, TS_TAG, UiKit::tealColor());
     const std::string operationName = survivalOperation_ == 0
         ? "INSERT" : "DELETE";
     DrawRectangleRounded(Rectangle{42.0f, 216.0f, 266.0f, 50.0f},
                          0.12f, 8, Color{24, 35, 36, 255});
     DrawRectangleRoundedLines(Rectangle{42.0f, 216.0f, 266.0f, 50.0f},
         0.12f, 8, Fade(survivalOperation_ == 0 ? COLOR_GOLD : COLOR_CYAN, 0.84f));
-    font_.drawHeadingText(operationName + " (" +
+    font_.drawText(FR_DISPLAY, operationName + " (" +
         std::to_string(survivalCandidate_) + ")",
-        58.0f, 231.0f, 18.0f, Color{236, 214, 162, 255}, 0.4f);
-    font_.drawText("CURRENT NODE", 42.0f, 291.0f, 13.0f,
+        58.0f, 231.0f, TS_BODY, Color{236, 214, 162, 255}, 0.4f);
+    font_.drawText(FR_UI, "CURRENT NODE", 42.0f, 291.0f, TS_TAG,
                    UiKit::mutedColor());
     const std::string currentNode = survivalCursor_ == NONE
         ? "EMPTY TREE" : std::to_string(survivalNodes_[survivalCursor_].value);
-    font_.drawMonoText(currentNode, 42.0f, 315.0f, 22.0f,
+    font_.drawText(FR_MONO, currentNode, 42.0f, 315.0f, TS_H3,
                        UiKit::textColor(), 0.4f);
-    font_.drawText(survivalDirection_ < 0 ? "BRANCH: LEFT" :
+    font_.drawText(FR_UI, survivalDirection_ < 0 ? "BRANCH: LEFT" :
                    survivalDirection_ > 0 ? "BRANCH: RIGHT" :
                                              "BRANCH: NOT SELECTED",
-                   42.0f, 350.0f, 13.0f, UiKit::tealColor());
+                   42.0f, 350.0f, TS_TAG, UiKit::tealColor());
     DrawLineEx(Vector2{40.0f, 383.0f}, Vector2{310.0f, 383.0f},
                1.0f, Fade(COLOR_CYAN, 0.3f));
-    font_.drawHeadingText("SYSTEM HEALTH / LIVES", 42.0f, 400.0f, 13.0f,
+    font_.drawText(FR_DISPLAY, "SYSTEM HEALTH / LIVES", 42.0f, 400.0f, TS_TAG,
                           UiKit::coralColor(), 0.2f);
     for (int i = 0; i < 3; ++i) {
         const Vector2 shield = {65.0f + static_cast<float>(i) * 62.0f, 456.0f};
@@ -3257,22 +3474,21 @@ void GameApp::drawSurvival() {
         DrawCircleLines(static_cast<int>(shield.x),
                         static_cast<int>(shield.y), 17.0f,
                         alive ? UiKit::coralColor() : COLOR_MUTED);
-        font_.drawHeadingText(alive ? "1" : "0", shield.x - 4.0f,
-            shield.y - 8.0f, 15.0f,
+        font_.drawText(FR_DISPLAY, alive ? "1" : "0", shield.x - 4.0f,
+            shield.y - 8.0f, TS_LABEL,
             alive ? Color{255, 171, 151, 255} : UiKit::mutedColor(), 0.0f);
     }
-    font_.drawText("VALID OPERATIONS: " +
-        std::to_string(survivalOperations_), 42.0f, 497.0f, 13.0f,
+    font_.drawText(FR_UI, "VALID OPERATIONS: " +
+        std::to_string(survivalOperations_), 42.0f, 497.0f, TS_TAG,
         UiKit::textColor());
-    font_.drawMonoText("SEED: #8F9A", 42.0f, 521.0f, 12.0f,
+    font_.drawText(FR_MONO, "SEED: #8F9A", 42.0f, 521.0f, TS_TAG,
                        UiKit::mutedColor(), 0.4f);
-    drawWrapped(font_, survivalMessage_, 42.0f, 552.0f, 266.0f,
-                12.0f, UiKit::tealColor(), 16.0f);
+    drawWrapped(font_, survivalMessage_, 42.0f, 552.0f, 266.0f, TS_TAG, UiKit::tealColor(), 16.0f);
 
-    font_.drawHeadingText("BINARY SEARCH TREE", 380.0f, 133.0f, 17.0f,
+    font_.drawText(FR_DISPLAY, "BINARY SEARCH TREE", 380.0f, 133.0f, TS_BODY,
                           Color{192, 212, 205, 255}, 0.5f);
-    font_.drawMonoText("ROOT  //  COMPARE KEY, SELECT BRANCH, CONFIRM",
-                       380.0f, 161.0f, 12.0f, UiKit::mutedColor(), 0.3f);
+    font_.drawText(FR_MONO, "ROOT  //  COMPARE KEY, SELECT BRANCH, CONFIRM",
+                       380.0f, 161.0f, TS_TAG, UiKit::mutedColor(), 0.3f);
     if (survivalRoot_ != NONE) {
         drawSurvivalTree(survivalRoot_, 805.0f, 236.0f, 190.0f);
     }
@@ -3298,17 +3514,17 @@ void GameApp::drawSurvival() {
             survivalLives_ <= 0 ? UiKit::coralColor() : COLOR_GOLD);
         const std::string title = survivalLives_ <= 0
             ? "OPERATION FAILED" : "RUN PAUSED";
-        const float width = font_.measureHeadingText(title, 24.0f, 0.6f);
-        font_.drawHeadingText(title,
-            (1280.0f - width) * 0.5f, 323.0f, 24.0f,
+        const float width = font_.measureText(FR_DISPLAY, title, TS_H2, 0.6f);
+        font_.drawText(FR_DISPLAY, title,
+            (1280.0f - width) * 0.5f, 323.0f, TS_H2,
             survivalLives_ <= 0 ? UiKit::coralColor() : UiKit::goldColor(),
             0.6f);
         const std::string hint = survivalLives_ <= 0
             ? "Press Enter or click Restart Run to try again."
             : "Press P or click Resume to continue.";
-        const float hintWidth = font_.measureText(hint, 14.0f);
-        font_.drawText(hint, (1280.0f - hintWidth) * 0.5f,
-                       373.0f, 14.0f, UiKit::textColor());
+        const float hintWidth = font_.measureText(FR_UI, hint, TS_TAG);
+        font_.drawText(FR_UI, hint, (1280.0f - hintWidth) * 0.5f,
+                       373.0f, TS_TAG, UiKit::textColor());
     }
 }
 
@@ -3319,7 +3535,7 @@ void GameApp::drawAvlTreeNode(int index, float x, float y, float offset,
     }
     const AvlNode& current = avlTree_.node(index);
     const Vector2 center = {x, y};
-    const float nextOffset = std::max(30.0f, offset * 0.52f);
+    const float nextOffset = maxValue(30.0f, offset * 0.52f);
     if (current.left != NONE) {
         const Vector2 next = {x - offset, y + 78.0f};
         DrawLineEx(center, next, 3.0f, Fade(COLOR_CYAN, 0.44f));
@@ -3341,14 +3557,13 @@ void GameApp::drawAvlTreeNode(int index, float x, float y, float offset,
                 isPivot ? Color{56, 45, 22, 255} : Color{13, 29, 34, 255});
     DrawCircleLines(static_cast<int>(x), static_cast<int>(y), 21.0f, accent);
     const std::string value = std::to_string(current.value);
-    const float valueWidth = font_.measureMonoText(value, 14.0f, 0.0f);
-    font_.drawMonoText(value, x - valueWidth * 0.5f, y - 9.0f, 14.0f,
+    const float valueWidth = font_.measureText(FR_MONO, value, TS_TAG, 0.0f);
+    font_.drawText(FR_MONO, value, x - valueWidth * 0.5f, y - 9.0f, TS_TAG,
         isPivot ? Color{255, 227, 164, 255} : UiKit::textColor(), 0.0f);
     const std::string balance = "BF " +
         std::to_string(avlTree_.balanceFactor(index));
-    const float balanceWidth = font_.measureMonoText(balance, 12.0f, 0.0f);
-    font_.drawMonoText(balance, x - balanceWidth * 0.5f, y + 25.0f,
-                       12.0f, UiKit::mutedColor(), 0.0f);
+    const float balanceWidth = font_.measureText(FR_MONO, balance, TS_TAG, 0.0f);
+    font_.drawText(FR_MONO, balance, x - balanceWidth * 0.5f, y + 25.0f, TS_TAG, UiKit::mutedColor(), 0.0f);
 }
 
 void GameApp::drawAvlLab() {
@@ -3360,12 +3575,12 @@ void GameApp::drawAvlLab() {
     Vector2 mouse = ui_.canvasMouse();
     ui_.drawButton(AVL_BACK_BUTTON, "MENU", true,
         inside(mouse, AVL_BACK_BUTTON), "ESC", font_);
-    font_.drawHeadingText("AVL ROTATION LAB", 294.0f, 15.0f, 25.0f,
+    font_.drawText(FR_DISPLAY, "AVL ROTATION LAB", 294.0f, 15.0f, TS_H2,
                           UiKit::goldColor(), 0.6f);
-    font_.drawText("STEP THROUGH INSERTION AND SELF-BALANCING",
-        296.0f, 52.0f, 13.0f, UiKit::tealColor());
-    font_.drawHeadingText("OPERATIONS " +
-        std::to_string(avlOperations_), 1012.0f, 27.0f, 14.0f,
+    font_.drawText(FR_UI, "STEP THROUGH INSERTION AND SELF-BALANCING",
+        296.0f, 52.0f, TS_TAG, UiKit::tealColor());
+    font_.drawText(FR_DISPLAY, "OPERATIONS " +
+        std::to_string(avlOperations_), 1012.0f, 27.0f, TS_TAG,
         Color{232, 198, 119, 255}, 0.3f);
 
     const Rectangle controls = {20.0f, 114.0f, 346.0f, 532.0f};
@@ -3384,71 +3599,70 @@ void GameApp::drawAvlLab() {
     };
     drawFrame(controls, COLOR_CYAN);
     drawFrame(treePanel, COLOR_GOLD);
-    font_.drawHeadingText("ROTATION CONSOLE", 42.0f, 134.0f, 17.0f,
+    font_.drawText(FR_DISPLAY, "ROTATION CONSOLE", 42.0f, 134.0f, TS_BODY,
                           Color{223, 229, 222, 255}, 0.4f);
     DrawLineEx(Vector2{42.0f, 165.0f}, Vector2{344.0f, 165.0f},
                1.0f, Fade(COLOR_CYAN, 0.32f));
-    font_.drawText("INSERTION SEQUENCE", 42.0f, 178.0f, 13.0f,
+    font_.drawText(FR_UI, "INSERTION SEQUENCE", 42.0f, 178.0f, TS_TAG,
                    UiKit::tealColor());
     DrawRectangleRounded(AVL_DATA_FIELD, 0.10f, 6, Color{10, 17, 20, 255});
     DrawRectangleRoundedLines(AVL_DATA_FIELD, 0.10f, 6,
         avlDataFocused_ ? COLOR_GOLD : UiKit::borderColor());
-    font_.drawMonoText(ui_.fitText(avlDataInput_, 272.0f, 14.0f, font_),
-        AVL_DATA_FIELD.x + 12.0f, AVL_DATA_FIELD.y + 12.0f,
-        14.0f, UiKit::textColor(), 0.1f);
-    font_.drawText("Unique keys, 0-999, up to 15 values.",
-        42.0f, 261.0f, 12.0f, UiKit::mutedColor());
+    font_.drawText(FR_MONO, ui_.fitText(avlDataInput_, 272.0f, TS_TAG, font_),
+        AVL_DATA_FIELD.x + 12.0f, AVL_DATA_FIELD.y + 12.0f, TS_TAG, UiKit::textColor(), 0.1f);
+    font_.drawText(FR_UI, "Unique keys, 0-999, up to 15 values.",
+        42.0f, 261.0f, TS_TAG, UiKit::mutedColor());
     ui_.drawButton(AVL_LOAD_BUTTON, "LOAD SEQUENCE", true,
         inside(mouse, AVL_LOAD_BUTTON), "", font_);
     DrawLineEx(Vector2{42.0f, 340.0f}, Vector2{344.0f, 340.0f},
                1.0f, Fade(COLOR_CYAN, 0.28f));
-    font_.drawText("NEXT KEY", 42.0f, 360.0f, 13.0f, UiKit::tealColor());
+    font_.drawText(FR_UI, "NEXT KEY", 42.0f, 360.0f, TS_TAG, UiKit::tealColor());
     const std::string nextKey = avlNextValue_ < avlSequence_.size()
         ? std::to_string(avlSequence_[avlNextValue_]) : "SEQUENCE COMPLETE";
-    font_.drawMonoText(nextKey, 42.0f, 383.0f, 18.0f,
+    font_.drawText(FR_MONO, nextKey, 42.0f, 383.0f, TS_BODY,
                        UiKit::textColor(), 0.1f);
-    font_.drawText("ROTATION CASE", 42.0f, 425.0f, 13.0f,
+    font_.drawText(FR_UI, "ROTATION CASE", 42.0f, 425.0f, TS_TAG,
                    UiKit::tealColor());
     std::string rotationLabel = "READY";
-    if (avlPendingRotation_ != AvlRotation::None) {
+    if (avlPendingRotation_ != AVL_ROTATION_NONE) {
         const char* name =
-            avlPendingRotation_ == AvlRotation::LL ? "LL" :
-            avlPendingRotation_ == AvlRotation::RR ? "RR" :
-            avlPendingRotation_ == AvlRotation::LR ? "LR" : "RL";
+            avlPendingRotation_ == AVL_ROTATION_LL ? "LL" :
+            avlPendingRotation_ == AVL_ROTATION_RR ? "RR" :
+            avlPendingRotation_ == AVL_ROTATION_LR ? "LR" : "RL";
         rotationLabel = std::string(name) + " AT " +
             std::to_string(avlTree_.node(avlPendingPivot_).value);
     }
-    font_.drawMonoText(ui_.fitText(rotationLabel, 280.0f, 16.0f, font_),
-        42.0f, 449.0f, 16.0f,
-        avlPendingRotation_ == AvlRotation::None
+    font_.drawText(FR_MONO, ui_.fitText(rotationLabel, 280.0f, TS_SMALL, font_),
+        42.0f, 449.0f, TS_SMALL,
+        avlPendingRotation_ == AVL_ROTATION_NONE
             ? UiKit::mutedColor() : UiKit::goldColor(), 0.1f);
-    font_.drawText("TREE SIZE / HEIGHT", 42.0f, 491.0f, 13.0f,
+    font_.drawText(FR_UI, "TREE SIZE / HEIGHT", 42.0f, 491.0f, TS_TAG,
                    UiKit::tealColor());
     const int treeHeight = avlTree_.root() == NONE
         ? 0 : avlTree_.node(avlTree_.root()).height;
-    font_.drawMonoText(std::to_string(avlTree_.size()) + " / " +
-        std::to_string(treeHeight), 42.0f, 515.0f, 16.0f,
+    font_.drawText(FR_MONO, std::to_string(avlTree_.size()) + " / " +
+        std::to_string(treeHeight), 42.0f, 515.0f, TS_SMALL,
         UiKit::textColor(), 0.1f);
-    font_.drawText("BALANCE RULE", 42.0f, 551.0f, 13.0f,
+    font_.drawText(FR_UI, "BALANCE RULE", 42.0f, 551.0f, TS_TAG,
                    UiKit::tealColor());
-    font_.drawText("Every node must keep |BF| <= 1.",
-        42.0f, 574.0f, 12.0f, UiKit::textColor());
-    font_.drawText("Resolve rotations before the next key.",
-        42.0f, 596.0f, 12.0f, UiKit::mutedColor());
+    font_.drawText(FR_UI, "Every node must keep |BF| <= 1.",
+        42.0f, 574.0f, TS_TAG, UiKit::textColor());
+    font_.drawText(FR_UI, "Resolve rotations before the next key.",
+        42.0f, 596.0f, TS_TAG, UiKit::mutedColor());
 
-    font_.drawHeadingText("LIVE AVL TREE", 418.0f, 134.0f, 17.0f,
+    font_.drawText(FR_DISPLAY, "LIVE AVL TREE", 418.0f, 134.0f, TS_BODY,
                           Color{231, 218, 180, 255}, 0.4f);
-    font_.drawText("Gold marks the first unbalanced ancestor; cyan marks its child.",
-        418.0f, 162.0f, 12.0f, UiKit::mutedColor());
+    font_.drawText(FR_UI, "Gold marks the first unbalanced ancestor; cyan marks its child.",
+        418.0f, 162.0f, TS_TAG, UiKit::mutedColor());
     if (avlTree_.root() == NONE) {
-        font_.drawText("Load a sequence, then insert keys to build the tree.",
-            638.0f, 350.0f, 15.0f, UiKit::mutedColor());
+        font_.drawText(FR_UI, "Load a sequence, then insert keys to build the tree.",
+            638.0f, 350.0f, TS_LABEL, UiKit::mutedColor());
     } else {
         int child = NONE;
         if (avlPendingPivot_ != NONE) {
             const AvlNode& pivot = avlTree_.node(avlPendingPivot_);
-            child = avlPendingRotation_ == AvlRotation::LL ||
-                    avlPendingRotation_ == AvlRotation::LR
+            child = avlPendingRotation_ == AVL_ROTATION_LL ||
+                    avlPendingRotation_ == AVL_ROTATION_LR
                 ? pivot.left : pivot.right;
         }
         drawAvlTreeNode(avlTree_.root(), 822.0f, 231.0f, 260.0f,
@@ -3459,15 +3673,15 @@ void GameApp::drawAvlLab() {
                            Color{18, 27, 30, 255}, Color{8, 13, 16, 255});
     DrawLineEx(Vector2{0.0f, 656.0f}, Vector2{1280.0f, 656.0f},
                2.0f, Color{93, 108, 104, 255});
-    const bool canAdvance = avlPendingRotation_ != AvlRotation::None ||
+    const bool canAdvance = avlPendingRotation_ != AVL_ROTATION_NONE ||
                             avlNextValue_ < avlSequence_.size();
     std::string advanceLabel = "INSERT NEXT KEY";
-    if (avlPendingRotation_ != AvlRotation::None) {
-        if (avlPendingRotation_ == AvlRotation::LL) {
+    if (avlPendingRotation_ != AVL_ROTATION_NONE) {
+        if (avlPendingRotation_ == AVL_ROTATION_LL) {
             advanceLabel = "ROTATE RIGHT AT PIVOT";
-        } else if (avlPendingRotation_ == AvlRotation::RR) {
+        } else if (avlPendingRotation_ == AVL_ROTATION_RR) {
             advanceLabel = "ROTATE LEFT AT PIVOT";
-        } else if (avlPendingRotation_ == AvlRotation::LR) {
+        } else if (avlPendingRotation_ == AVL_ROTATION_LR) {
             advanceLabel = avlRotationStage_ == 0
                 ? "ROTATE LEFT CHILD" : "ROTATE RIGHT PIVOT";
         } else {
@@ -3481,8 +3695,8 @@ void GameApp::drawAvlLab() {
         inside(mouse, AVL_ADVANCE_BUTTON), "ENTER", font_);
     ui_.drawButton(AVL_RESET_BUTTON, "RESET LAB", true,
         inside(mouse, AVL_RESET_BUTTON), "", font_);
-    font_.drawText(ui_.fitText(avlMessage_, 548.0f, 12.0f, font_),
-        712.0f, 731.0f, 12.0f, UiKit::tealColor());
+    font_.drawText(FR_UI, ui_.fitText(avlMessage_, 548.0f, TS_TAG, font_),
+        712.0f, 731.0f, TS_TAG, UiKit::tealColor());
 }
 
 void GameApp::drawSandboxTreeNode(int index, Rectangle panel) const {
@@ -3507,11 +3721,10 @@ void GameApp::drawSandboxTreeNode(int index, Rectangle panel) const {
                 root ? Color{58, 46, 22, 255} : Color{16, 27, 31, 255});
     DrawCircleLines(static_cast<int>(center.x), static_cast<int>(center.y),
                     21.0f, accent);
-    const std::string value = std::to_string(
-        sandboxHeap_[static_cast<std::size_t>(index)]);
-    const float width = font_.measureMonoText(value, 15.0f, 0.0f);
-    font_.drawMonoText(value, center.x - width * 0.5f,
-                       center.y - 8.0f, 15.0f,
+    const std::string value = std::to_string(sandboxHeap_[index]);
+    const float width = font_.measureText(FR_MONO, value, TS_LABEL, 0.0f);
+    font_.drawText(FR_MONO, value, center.x - width * 0.5f,
+                       center.y - 8.0f, TS_LABEL,
                        root ? Color{255, 224, 157, 255} : RAYWHITE, 0.0f);
 }
 
@@ -3524,14 +3737,13 @@ void GameApp::drawSandbox() {
     Vector2 mouse = ui_.canvasMouse();
     ui_.drawButton(SANDBOX_BACK_BUTTON, "MENU", true,
         inside(mouse, SANDBOX_BACK_BUTTON), "ESC", font_);
-    font_.drawHeadingText("SANDBOX LAB", 184.0f, 14.0f, 24.0f,
+    font_.drawText(FR_DISPLAY, "SANDBOX LAB", 184.0f, 14.0f, TS_H2,
                           UiKit::goldColor(), 0.5f);
-    font_.drawText("LIVE MAX-HEAP SIMULATION", 186.0f, 50.0f, 12.0f,
+    font_.drawText(FR_UI, "LIVE MAX-HEAP SIMULATION", 186.0f, 50.0f, TS_TAG,
                    UiKit::tealColor());
-    font_.drawHeadingText("ALGO: MAX HEAP / HEAP SORT", 876.0f, 27.0f,
-                          15.0f, Color{221, 199, 144, 255}, 0.3f);
-    font_.drawMonoText("OPERATIONS: " +
-        std::to_string(sandboxOperations_), 1082.0f, 62.0f, 12.0f,
+    font_.drawText(FR_DISPLAY, "ALGO: MAX HEAP / HEAP SORT", 876.0f, 27.0f, TS_LABEL, Color{221, 199, 144, 255}, 0.3f);
+    font_.drawText(FR_MONO, "OPERATIONS: " +
+        std::to_string(sandboxOperations_), 1082.0f, 62.0f, TS_TAG,
         UiKit::tealColor(), 0.3f);
 
     const Rectangle controls = {20.0f, 112.0f, 360.0f, 550.0f};
@@ -3550,8 +3762,7 @@ void GameApp::drawSandbox() {
     };
     drawFrame(controls, COLOR_CYAN);
     drawFrame(heapPanel, COLOR_GOLD);
-    font_.drawHeadingText("SIMULATION CONTROLS", 48.0f, 131.0f,
-                          17.0f, Color{223, 229, 222, 255}, 0.4f);
+    font_.drawText(FR_DISPLAY, "SIMULATION CONTROLS", 48.0f, 131.0f, TS_BODY, Color{223, 229, 222, 255}, 0.4f);
 
     const Rectangle tabs[] = {
         {50.0f, 160.0f, 94.0f, 36.0f},
@@ -3565,29 +3776,26 @@ void GameApp::drawSandbox() {
             selected ? Color{75, 58, 23, 255} : Color{23, 33, 35, 255});
         DrawRectangleRoundedLines(tabs[i], 0.12f, 6,
             Fade(selected ? COLOR_GOLD : COLOR_MUTED, 0.82f));
-        const float width = font_.measureHeadingText(tabNames[i], 12.0f, 0.0f);
-        font_.drawHeadingText(tabNames[i],
+        const float width = font_.measureText(FR_DISPLAY, tabNames[i], TS_TAG, 0.0f);
+        font_.drawText(FR_DISPLAY, tabNames[i],
             tabs[i].x + (tabs[i].width - width) * 0.5f,
-            tabs[i].y + 11.0f, 12.0f,
+            tabs[i].y + 11.0f, TS_TAG,
             selected ? Color{255, 225, 148, 255} : UiKit::mutedColor(), 0.0f);
     }
-    font_.drawText("DATA INPUT (COMMA-SEPARATED)", 62.0f, 206.0f,
-                   13.0f, UiKit::tealColor());
+    font_.drawText(FR_UI, "DATA INPUT (COMMA-SEPARATED)", 62.0f, 206.0f, TS_TAG, UiKit::tealColor());
     DrawRectangleRounded(SANDBOX_DATA_FIELD, 0.10f, 6,
                          Color{10, 17, 20, 255});
     DrawRectangleRoundedLines(SANDBOX_DATA_FIELD, 0.10f, 6,
         sandboxDataFocused_ ? COLOR_GOLD : UiKit::borderColor());
-    font_.drawMonoText(ui_.fitText(sandboxDataInput_, 250.0f, 14.0f, font_),
-        SANDBOX_DATA_FIELD.x + 9.0f, SANDBOX_DATA_FIELD.y + 10.0f,
-        14.0f, UiKit::textColor(), 0.1f);
-    font_.drawText("INSERT / SELECT KEY (0-999)", 62.0f, 270.0f,
-                   13.0f, UiKit::tealColor());
+    font_.drawText(FR_MONO, ui_.fitText(sandboxDataInput_, 250.0f, TS_TAG, font_),
+        SANDBOX_DATA_FIELD.x + 9.0f, SANDBOX_DATA_FIELD.y + 10.0f, TS_TAG, UiKit::textColor(), 0.1f);
+    font_.drawText(FR_UI, "INSERT / SELECT KEY (0-999)", 62.0f, 270.0f, TS_TAG, UiKit::tealColor());
     DrawRectangleRounded(SANDBOX_VALUE_FIELD, 0.10f, 6,
                          Color{10, 17, 20, 255});
     DrawRectangleRoundedLines(SANDBOX_VALUE_FIELD, 0.10f, 6,
         sandboxValueFocused_ ? COLOR_GOLD : UiKit::borderColor());
-    font_.drawMonoText(sandboxValueInput_, SANDBOX_VALUE_FIELD.x + 9.0f,
-        SANDBOX_VALUE_FIELD.y + 9.0f, 14.0f, UiKit::textColor(), 0.1f);
+    font_.drawText(FR_MONO, sandboxValueInput_, SANDBOX_VALUE_FIELD.x + 9.0f,
+        SANDBOX_VALUE_FIELD.y + 9.0f, TS_TAG, UiKit::textColor(), 0.1f);
 
     ui_.drawButton(SANDBOX_BUILD_BUTTON, "BUILD HEAP", true,
         inside(mouse, SANDBOX_BUILD_BUTTON), "", font_);
@@ -3604,19 +3812,17 @@ void GameApp::drawSandbox() {
     ui_.drawButton(SANDBOX_RESET_BUTTON, "RESET LAB", true,
         inside(mouse, SANDBOX_RESET_BUTTON), "", font_);
 
-    font_.drawHeadingText("MAX-HEAP STRUCTURE", 432.0f, 133.0f,
-                          17.0f, Color{231, 218, 180, 255}, 0.4f);
-    font_.drawMonoText("CLICK A NODE TO SELECT IT",
-        432.0f, 161.0f, 12.0f, UiKit::mutedColor(), 0.3f);
+    font_.drawText(FR_DISPLAY, "MAX-HEAP STRUCTURE", 432.0f, 133.0f, TS_BODY, Color{231, 218, 180, 255}, 0.4f);
+    font_.drawText(FR_MONO, "CLICK A NODE TO SELECT IT",
+        432.0f, 161.0f, TS_TAG, UiKit::mutedColor(), 0.3f);
     if (sandboxHeap_.empty()) {
-        font_.drawText("No heap built. Enter data and choose Build Heap.",
-            616.0f, 322.0f, 15.0f, UiKit::mutedColor());
+        font_.drawText(FR_UI, "No heap built. Enter data and choose Build Heap.",
+            616.0f, 322.0f, TS_LABEL, UiKit::mutedColor());
     } else {
         drawSandboxTreeNode(0, heapPanel);
     }
-    font_.drawMonoText("ARRAY / LEVEL ORDER", 420.0f, 612.0f,
-                       12.0f, UiKit::mutedColor(), 0.2f);
-    for (std::size_t i = 0; i < sandboxHeap_.size(); ++i) {
+    font_.drawText(FR_MONO, "ARRAY / LEVEL ORDER", 420.0f, 612.0f, TS_TAG, UiKit::mutedColor(), 0.2f);
+    for (int i = 0; i < sandboxHeap_.size(); ++i) {
         const float chipX = 420.0f + static_cast<float>(i) * 54.0f;
         const Rectangle chip = {chipX, 630.0f, 49.0f, 26.0f};
         DrawRectangleRounded(chip, 0.18f, 6,
@@ -3624,9 +3830,9 @@ void GameApp::drawSandbox() {
         DrawRectangleRoundedLines(chip, 0.18f, 6,
             Fade(i == 0 ? COLOR_GOLD : COLOR_CYAN, 0.65f));
         const std::string value = std::to_string(sandboxHeap_[i]);
-        const float width = font_.measureMonoText(value, 12.0f, 0.0f);
-        font_.drawMonoText(value, chip.x + (chip.width - width) * 0.5f,
-                           chip.y + 6.0f, 12.0f, UiKit::textColor(), 0.0f);
+        const float width = font_.measureText(FR_MONO, value, TS_TAG, 0.0f);
+        font_.drawText(FR_MONO, value, chip.x + (chip.width - width) * 0.5f,
+                           chip.y + 6.0f, TS_TAG, UiKit::textColor(), 0.0f);
     }
 
     DrawRectangleGradientV(0, 656, 1280, 144,
@@ -3637,12 +3843,12 @@ void GameApp::drawSandbox() {
     if (sandboxSorted_.empty()) {
         sortedOutput += " -";
     } else {
-        for (std::size_t i = 0; i < sandboxSorted_.size(); ++i) {
+        for (int i = 0; i < sandboxSorted_.size(); ++i) {
             sortedOutput += " " + std::to_string(sandboxSorted_[i]);
         }
     }
-    font_.drawMonoText(ui_.fitText(sortedOutput, 820.0f, 12.0f, font_),
-        420.0f, 678.0f, 12.0f, UiKit::tealColor(), 0.2f);
+    font_.drawText(FR_MONO, ui_.fitText(sortedOutput, 820.0f, TS_TAG, font_),
+        420.0f, 678.0f, TS_TAG, UiKit::tealColor(), 0.2f);
     ui_.drawButton(SANDBOX_SWAP_BUTTON, "SWAP SELECTED",
         sandboxHeap_.size() > 1, inside(mouse, SANDBOX_SWAP_BUTTON), "", font_);
     ui_.drawButton(SANDBOX_BALANCE_BUTTON, "FORCE BALANCE", true,
@@ -3653,13 +3859,14 @@ void GameApp::drawSandbox() {
         inside(mouse, SANDBOX_STEP_BUTTON), "", font_);
     DrawRectangleRounded(Rectangle{24.0f, 770.0f, 1232.0f, 24.0f},
                          0.18f, 6, Color{9, 18, 20, 255});
-    font_.drawText(ui_.fitText(sandboxMessage_, 1200.0f, 12.0f, font_),
-        36.0f, 775.0f, 12.0f, UiKit::tealColor());
+    font_.drawText(FR_UI, ui_.fitText(sandboxMessage_, 1200.0f, TS_TAG, font_),
+        36.0f, 775.0f, TS_TAG, UiKit::tealColor());
 }
 
 void GameApp::renderFrame() {
     BeginDrawing();
     ui_.beginCanvas();
+    ui_.beginDebugFrame(debugUi_);
     if (screen_ == MENU) {
         drawMenu();
     } else if (screen_ == INSTRUCTIONS) {
@@ -3677,7 +3884,23 @@ void GameApp::renderFrame() {
     } else if (screen_ == SANDBOX) {
         drawSandbox();
     }
+    ui_.drawDebugOverlay(font_);
     ui_.endCanvas();
+    if (!windowScreenshotPath_.empty()) {
+        const int screenshotWidth = windowScreenshotWidth_ > 0
+            ? windowScreenshotWidth_ : GetScreenWidth();
+        const int screenshotHeight = windowScreenshotHeight_ > 0
+            ? windowScreenshotHeight_ : GetScreenHeight();
+        if (!ui_.saveCanvasScaled(windowScreenshotPath_.c_str(),
+                                  screenshotWidth, screenshotHeight)) {
+            std::fprintf(stderr, "Unable to save window screenshot: %s\n",
+                         windowScreenshotPath_.c_str());
+            screenshotFailed_ = true;
+        }
+        windowScreenshotPath_.clear();
+        windowScreenshotWidth_ = 0;
+        windowScreenshotHeight_ = 0;
+    }
     EndDrawing();
     if (screenshotRequested_) {
         saveScreenshot();

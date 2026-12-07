@@ -141,8 +141,8 @@ void drawArrow(Vector2 before, Vector2 tip, Color color, float width) {
     direction = scale(direction, 1.0f / distance);
     Vector2 perpendicular = Vector2{-direction.y, direction.x};
     Vector2 base = subtract(tip, scale(direction, 11.0f));
-    DrawTriangle(tip, add(base, scale(perpendicular, 5.0f)),
-                 subtract(base, scale(perpendicular, 5.0f)), color);
+    UiKit::drawTriangleSafe(tip, add(base, scale(perpendicular, 5.0f)),
+                            subtract(base, scale(perpendicular, 5.0f)), color);
     DrawLineEx(before, base, width, color);
 }
 
@@ -155,20 +155,56 @@ std::string shortLabel(const std::string& label) {
 Renderer::Renderer(const GameFont& font, const UiKit& ui)
     : font_(font), ui_(ui) {}
 
-Vector2 Renderer::vertexCenter(const Graph& graph, Rectangle panel,
+Renderer::GraphTransform Renderer::graphTransform(
+    const Graph& graph, Rectangle panel) const {
+    GraphTransform transform = {1.0f, 0.0f, 0.0f};
+    if (graph.vertexCount() <= 0) {
+        return transform;
+    }
+
+    float minX = graph.vertex(0).x;
+    float maxX = minX;
+    float minY = graph.vertex(0).y;
+    float maxY = minY;
+    for (int vertex = 1; vertex < graph.vertexCount(); ++vertex) {
+        const Vertex& point = graph.vertex(vertex);
+        minX = point.x < minX ? point.x : minX;
+        maxX = point.x > maxX ? point.x : maxX;
+        minY = point.y < minY ? point.y : minY;
+        maxY = point.y > maxY ? point.y : maxY;
+    }
+
+    const float margin = VERTEX_RADIUS + 8.0f;
+    const float left = panel.x + margin;
+    const float right = panel.x + panel.width - margin;
+    const float top = panel.y + 42.0f + margin;
+    const float bottom = panel.y + panel.height - margin;
+    const float rangeX = maxX > minX ? maxX - minX : 1.0f;
+    const float rangeY = maxY > minY ? maxY - minY : 1.0f;
+    const float scaleX = (right - left) / rangeX;
+    const float scaleY = (bottom - top) / rangeY;
+    transform.scale = scaleX < scaleY ? scaleX : scaleY;
+    const float drawnWidth = rangeX * transform.scale;
+    const float drawnHeight = rangeY * transform.scale;
+    transform.offsetX = left + (right - left - drawnWidth) * 0.5f -
+                        minX * transform.scale;
+    transform.offsetY = top + (bottom - top - drawnHeight) * 0.5f -
+                        minY * transform.scale;
+    return transform;
+}
+
+Vector2 Renderer::vertexCenter(const Graph& graph,
+                               const GraphTransform& transform,
                                int vertex) const {
     const Vertex& point = graph.vertex(vertex);
-    return Vector2{panel.x + 12.0f + point.x,
-                   panel.y + 44.0f + point.y};
+    return Vector2{transform.offsetX + point.x * transform.scale,
+                   transform.offsetY + point.y * transform.scale};
 }
 
 void Renderer::drawGraph(Rectangle panel, const Graph& graph,
                          const Scene& scene) const {
     ui_.drawPanel(panel, "CITY MAP", font_);
-    if (panel.width >= 600.0f) {
-        drawLegend(Rectangle{panel.x + 124.0f, panel.y + 9.0f,
-                             panel.width - 136.0f, 28.0f});
-    }
+    const GraphTransform transform = graphTransform(graph, panel);
     bool weighted = false;
     for (int e = 0; e < graph.edgeCount(); ++e) {
         if (graph.edge(e).weight != 1) {
@@ -181,8 +217,8 @@ void Renderer::drawGraph(Rectangle panel, const Graph& graph,
         const Edge& edge = graph.edge(e);
         EdgeView view = e < scene.edges.size()
             ? scene.edges[e] : EdgeView{ST_NEUTRAL, "", MARK_NONE};
-        Vector2 start = vertexCenter(graph, panel, edge.from);
-        Vector2 end = vertexCenter(graph, panel, edge.to);
+        Vector2 start = vertexCenter(graph, transform, edge.from);
+        Vector2 end = vertexCenter(graph, transform, edge.to);
         Vector2 points[21];
         edgeCurve(graph, edge, start, end, points);
         Color color = styleColor(view.style);
@@ -217,11 +253,11 @@ void Renderer::drawGraph(Rectangle panel, const Graph& graph,
         }
         if (!label.empty()) {
             Vector2 pillCenter = Vector2{midpoint.x, midpoint.y - 12.0f};
-            float labelWidth = font_.measureText(label, 12.0f);
+            float labelWidth = font_.measureText(FR_UI, label, TS_TAG);
             Rectangle pill = Rectangle{pillCenter.x - labelWidth * 0.5f - 5.0f,
                 pillCenter.y - 7.0f, labelWidth + 10.0f, 16.0f};
             DrawRectangleRounded(pill, 0.35f, 5, UiKit::darkPanelColor());
-            font_.drawText(label, pill.x + 5.0f, pill.y + 1.0f, 12.0f,
+            font_.drawText(FR_UI, label, pill.x + 5.0f, pill.y + 1.0f, TS_TAG,
                            UiKit::textColor());
         }
     }
@@ -230,7 +266,7 @@ void Renderer::drawGraph(Rectangle panel, const Graph& graph,
         const Vertex& vertex = graph.vertex(v);
         VertexView view = v < scene.vertices.size()
             ? scene.vertices[v] : VertexView{ST_NEUTRAL, "", -1};
-        Vector2 center = vertexCenter(graph, panel, v);
+        Vector2 center = vertexCenter(graph, transform, v);
         Color fill = view.group >= 0 ? paletteColor(view.group)
                                      : UiKit::darkPanelColor();
         Color ring = styleColor(view.style);
@@ -273,67 +309,124 @@ void Renderer::drawGraph(Rectangle panel, const Graph& graph,
         }
         std::string label = shortLabel(vertex.label);
         float labelSize = label.size() > 4 ? 12.0f : 14.0f;
-        float labelWidth = font_.measureText(label, labelSize);
-        font_.drawText(label, center.x - labelWidth * 0.5f,
+        float labelWidth = font_.measureText(FR_UI, label, labelSize);
+        font_.drawText(FR_UI, label, center.x - labelWidth * 0.5f,
                        center.y - 8.0f, labelSize, UiKit::textColor());
         if (!view.tag.empty()) {
-            float tagWidth = font_.measureText(view.tag, 12.0f);
-            font_.drawText(view.tag, center.x - tagWidth * 0.5f,
-                           center.y + 31.0f, 12.0f, ring);
+            float tagWidth = font_.measureText(FR_UI, view.tag, TS_TAG);
+            font_.drawText(FR_UI, view.tag, center.x - tagWidth * 0.5f,
+                           center.y + 31.0f, TS_TAG, ring);
         }
     }
 }
 
-void Renderer::drawLegend(Rectangle rect) const {
-    const int styles[] = {
-        ST_NEUTRAL, ST_CURRENT, ST_FRONTIER, ST_VISITED,
-        ST_ACCEPTED, ST_REJECTED, ST_SELECTED, ST_DIM
+void Renderer::drawSceneFit(Rectangle panel, const Graph& graph,
+                            const Scene& scene) const {
+    ui_.drawPanel(panel, "CITY MAP", font_);
+    if (graph.vertexCount() <= 0) {
+        return;
+    }
+
+    float minX = graph.vertex(0).x;
+    float maxX = minX;
+    float minY = graph.vertex(0).y;
+    float maxY = minY;
+    for (int v = 1; v < graph.vertexCount(); ++v) {
+        const Vertex& vertex = graph.vertex(v);
+        minX = vertex.x < minX ? vertex.x : minX;
+        maxX = vertex.x > maxX ? vertex.x : maxX;
+        minY = vertex.y < minY ? vertex.y : minY;
+        maxY = vertex.y > maxY ? vertex.y : maxY;
+    }
+
+    const Rectangle bounds = {
+        panel.x + 12.0f, panel.y + 42.0f,
+        panel.width - 24.0f, panel.height - 52.0f
     };
-    const char* labels[] = {
-        "Neutral", "Current", "Frontier", "Visited",
-        "Accepted", "Rejected", "Selected", "Dim"
+    const float rangeX = maxX - minX > 0.0f ? maxX - minX : 1.0f;
+    const float rangeY = maxY - minY > 0.0f ? maxY - minY : 1.0f;
+    float zoomX = (bounds.width - 32.0f) / rangeX;
+    float zoomY = (bounds.height - 32.0f) / rangeY;
+    const float zoom = zoomX < zoomY ? zoomX : zoomY;
+    const float drawnWidth = rangeX * zoom;
+    const float drawnHeight = rangeY * zoom;
+    const float offsetX = bounds.x + (bounds.width - drawnWidth) * 0.5f;
+    const float offsetY = bounds.y + (bounds.height - drawnHeight) * 0.5f;
+    const auto fitVertex = [minX, minY, zoom, offsetX, offsetY](
+        const Vertex& vertex) {
+        return Vector2{offsetX + (vertex.x - minX) * zoom,
+                       offsetY + (vertex.y - minY) * zoom};
     };
-    float cellWidth = rect.width / 8.0f;
-    for (int i = 0; i < 8; ++i) {
-        float x = rect.x + static_cast<float>(i) * cellWidth;
-        Vector2 center = Vector2{x + 8.0f, rect.y + rect.height * 0.5f};
+
+    BeginScissorMode(static_cast<int>(bounds.x), static_cast<int>(bounds.y),
+                     static_cast<int>(bounds.width),
+                     static_cast<int>(bounds.height));
+    for (int e = 0; e < graph.edgeCount(); ++e) {
+        const Edge& edge = graph.edge(e);
+        const EdgeView view = e < scene.edges.size()
+            ? scene.edges[e] : EdgeView{ST_NEUTRAL, "", MARK_NONE};
+        const Vector2 start = fitVertex(graph.vertex(edge.from));
+        const Vector2 end = fitVertex(graph.vertex(edge.to));
+        Vector2 direction = subtract(end, start);
+        const float distance = length(direction);
+        if (distance <= 0.0f) {
+            continue;
+        }
+        direction = scale(direction, 1.0f / distance);
+        const Vector2 clippedStart = add(start, scale(direction, 13.0f));
+        const Vector2 clippedEnd = subtract(end, scale(direction, 13.0f));
+        Color color = styleColor(view.style);
+        if (view.style == ST_DIM) {
+            color = Fade(color, 0.4f);
+        }
+        DrawLineEx(clippedStart, clippedEnd,
+                   view.style == ST_CURRENT ? 3.0f : 2.0f, color);
+        if (edge.directed) {
+            drawArrow(clippedStart, clippedEnd, color, 2.0f);
+        }
+        if (!view.label.empty()) {
+            const Vector2 midpoint = scale(add(start, end), 0.5f);
+            font_.drawTextCentered(FR_MONO, view.label,
+                Rectangle{midpoint.x - 26.0f, midpoint.y - 12.0f,
+                          52.0f, 20.0f},
+                TS_WEIGHT, UiKit::textColor());
+        }
+    }
+
+    for (int v = 0; v < graph.vertexCount(); ++v) {
+        const Vertex& vertex = graph.vertex(v);
+        const VertexView view = v < scene.vertices.size()
+            ? scene.vertices[v] : VertexView{ST_NEUTRAL, "", -1};
+        const Vector2 center = fitVertex(vertex);
+        Color fill = view.group >= 0 ? paletteColor(view.group)
+                                     : UiKit::darkPanelColor();
+        Color ring = styleColor(view.style);
+        if (view.style == ST_DIM) {
+            fill = Fade(fill, 0.42f);
+            ring = Fade(ring, 0.45f);
+        }
+        DrawCircleV(center, 13.0f, fill);
         DrawCircleLines(static_cast<int>(center.x), static_cast<int>(center.y),
-                        6.0f, styleColor(styles[i]));
-        if (styles[i] == ST_CURRENT) {
-            DrawCircleLines(static_cast<int>(center.x), static_cast<int>(center.y),
-                            8.0f, styleColor(styles[i]));
-        } else if (styles[i] == ST_FRONTIER) {
-            drawDashedCircle(center, 7.0f, 1.5f, styleColor(styles[i]));
-        } else if (styles[i] == ST_VISITED) {
-            DrawCircleV(Vector2{center.x + 3.0f, center.y + 3.0f}, 1.5f,
-                        styleColor(styles[i]));
-        } else if (styles[i] == ST_ACCEPTED) {
-            ui_.drawCheckIcon(Vector2{center.x + 4.0f, center.y}, 7.0f,
-                              styleColor(styles[i]));
-        } else if (styles[i] == ST_REJECTED) {
-            ui_.drawCrossIcon(Vector2{center.x + 4.0f, center.y}, 7.0f,
-                              styleColor(styles[i]));
-        } else if (styles[i] == ST_SELECTED) {
-            DrawRectangleLines(static_cast<int>(center.x - 8.0f),
-                               static_cast<int>(center.y - 8.0f), 16, 16,
-                               styleColor(styles[i]));
-        } else if (styles[i] == ST_DIM) {
-            DrawCircleV(center, 4.0f, Fade(styleColor(styles[i]), 0.4f));
-        }
-        font_.drawText(labels[i], x + 17.0f, rect.y + 4.0f, 12.0f,
-                       UiKit::mutedColor());
+                        13.0f, ring);
+        font_.drawTextCentered(FR_UI, shortLabel(vertex.label),
+            Rectangle{center.x - 13.0f, center.y - 10.0f, 26.0f, 20.0f},
+            TS_TAG, UiKit::textColor());
     }
+    EndScissorMode();
 }
 
-int Renderer::vertexAt(const Graph& graph, Rectangle panel, Vector2 point) const {
+int Renderer::vertexAt(const Graph& graph, Rectangle panel,
+                       Vector2 point) const {
     if (point.x < panel.x || point.x > panel.x + panel.width ||
         point.y < panel.y + 38.0f || point.y > panel.y + panel.height) {
         return NONE;
     }
+    const GraphTransform transform = graphTransform(graph, panel);
     int closest = NONE;
     float closestDistance = VERTEX_RADIUS;
     for (int v = 0; v < graph.vertexCount(); ++v) {
-        float distance = length(subtract(point, vertexCenter(graph, panel, v)));
+        float distance = length(subtract(point,
+                                         vertexCenter(graph, transform, v)));
         if (distance <= closestDistance) {
             closest = v;
             closestDistance = distance;
@@ -348,8 +441,9 @@ int Renderer::edgeAt(const Graph& graph, const Scene& scene, Rectangle panel,
         point.y < panel.y + 38.0f || point.y > panel.y + panel.height) {
         return NONE;
     }
+    const GraphTransform transform = graphTransform(graph, panel);
     for (int v = 0; v < graph.vertexCount(); ++v) {
-        if (length(subtract(point, vertexCenter(graph, panel, v))) <=
+        if (length(subtract(point, vertexCenter(graph, transform, v))) <=
             VERTEX_RADIUS) {
             return NONE;
         }
@@ -359,8 +453,8 @@ int Renderer::edgeAt(const Graph& graph, const Scene& scene, Rectangle panel,
     for (int e = 0; e < graph.edgeCount(); ++e) {
         const Edge& edge = graph.edge(e);
         Vector2 points[21];
-        edgeCurve(graph, edge, vertexCenter(graph, panel, edge.from),
-                  vertexCenter(graph, panel, edge.to), points);
+        edgeCurve(graph, edge, vertexCenter(graph, transform, edge.from),
+                  vertexCenter(graph, transform, edge.to), points);
         for (int i = 0; i < 20; ++i) {
             float distance = pointSegmentDistance(point, points[i], points[i + 1]);
             if (distance <= closestDistance) {

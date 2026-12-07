@@ -2,7 +2,6 @@
 
 #include "constants.h"
 
-#include <algorithm>
 #include <cstdlib>
 #include <stdexcept>
 
@@ -15,7 +14,7 @@ void AvlTree::clear() {
 
 bool AvlTree::insert(int value) {
     if (root_ == NONE) {
-        nodes_.push_back(AvlNode{value, NONE, NONE, 1});
+        nodes_.push(AvlNode{value, NONE, NONE, 1});
         root_ = 0;
         return true;
     }
@@ -32,7 +31,7 @@ bool AvlTree::insert(int value) {
             continue;
         }
         const int inserted = static_cast<int>(nodes_.size());
-        nodes_.push_back(AvlNode{value, NONE, NONE, 1});
+        nodes_.push(AvlNode{value, NONE, NONE, 1});
         if (left) {
             nodes_[current].left = inserted;
         } else {
@@ -55,77 +54,76 @@ const AvlNode& AvlTree::node(int index) const {
     if (index < 0 || index >= static_cast<int>(nodes_.size())) {
         throw std::out_of_range("AVL node index out of range");
     }
-    return nodes_[static_cast<std::size_t>(index)];
+    return nodes_[index];
 }
 
 int AvlTree::balanceFactor(int index) const {
     const AvlNode& current = node(index);
     const int leftHeight = current.left == NONE
-        ? 0 : nodes_[static_cast<std::size_t>(current.left)].height;
+        ? 0 : nodes_[current.left].height;
     const int rightHeight = current.right == NONE
-        ? 0 : nodes_[static_cast<std::size_t>(current.right)].height;
+        ? 0 : nodes_[current.right].height;
     return leftHeight - rightHeight;
 }
 
 int AvlTree::firstUnbalancedAncestor(int insertedValue) const {
-    std::vector<int> path;
+    Vec<int> path;
     int current = root_;
     while (current != NONE) {
-        path.push_back(current);
-        if (nodes_[static_cast<std::size_t>(current)].value == insertedValue) {
+        path.push(current);
+        if (nodes_[current].value == insertedValue) {
             break;
         }
         current = insertedValue <
-            nodes_[static_cast<std::size_t>(current)].value
-                ? nodes_[static_cast<std::size_t>(current)].left
-                : nodes_[static_cast<std::size_t>(current)].right;
+            nodes_[current].value
+                ? nodes_[current].left
+                : nodes_[current].right;
     }
     if (current == NONE) {
         return NONE;
     }
-    for (std::vector<int>::reverse_iterator it = path.rbegin();
-         it != path.rend(); ++it) {
-        if (std::abs(balanceFactor(*it)) > 1) {
-            return *it;
+    for (int i = path.size() - 1; i >= 0; --i) {
+        if (std::abs(balanceFactor(path[i])) > 1) {
+            return path[i];
         }
     }
     return NONE;
 }
 
-AvlRotation AvlTree::rotationFor(int pivot, int insertedValue) const {
+int AvlTree::rotationFor(int pivot, int insertedValue) const {
     const AvlNode& current = node(pivot);
     if (insertedValue < current.value) {
         if (current.left == NONE) {
-            return AvlRotation::None;
+            return AVL_ROTATION_NONE;
         }
         return insertedValue < node(current.left).value
-            ? AvlRotation::LL : AvlRotation::LR;
+            ? AVL_ROTATION_LL : AVL_ROTATION_LR;
     }
     if (current.right == NONE) {
-        return AvlRotation::None;
+        return AVL_ROTATION_NONE;
     }
     return insertedValue > node(current.right).value
-        ? AvlRotation::RR : AvlRotation::RL;
+        ? AVL_ROTATION_RR : AVL_ROTATION_RL;
 }
 
 bool AvlTree::rotateLeft(int pivot) {
     if (pivot < 0 || pivot >= static_cast<int>(nodes_.size())) {
         return false;
     }
-    const int promoted = nodes_[static_cast<std::size_t>(pivot)].right;
+    const int promoted = nodes_[pivot].right;
     if (promoted == NONE) {
         return false;
     }
     const int parent = findParent(pivot);
-    const int transfer = nodes_[static_cast<std::size_t>(promoted)].left;
-    nodes_[static_cast<std::size_t>(promoted)].left = pivot;
-    nodes_[static_cast<std::size_t>(pivot)].right = transfer;
+    const int transfer = nodes_[promoted].left;
+    nodes_[promoted].left = pivot;
+    nodes_[pivot].right = transfer;
     if (parent == NONE) {
         root_ = promoted;
-    } else if (nodes_[static_cast<std::size_t>(parent)].left == pivot) {
-        nodes_[static_cast<std::size_t>(parent)].left = promoted;
+    } else if (nodes_[parent].left == pivot) {
+        nodes_[parent].left = promoted;
     } else {
-        nodes_[static_cast<std::size_t>(parent)].right = promoted;
+        nodes_[parent].right = promoted;
     }
     updateHeights();
     return true;
@@ -135,20 +133,20 @@ bool AvlTree::rotateRight(int pivot) {
     if (pivot < 0 || pivot >= static_cast<int>(nodes_.size())) {
         return false;
     }
-    const int promoted = nodes_[static_cast<std::size_t>(pivot)].left;
+    const int promoted = nodes_[pivot].left;
     if (promoted == NONE) {
         return false;
     }
     const int parent = findParent(pivot);
-    const int transfer = nodes_[static_cast<std::size_t>(promoted)].right;
-    nodes_[static_cast<std::size_t>(promoted)].right = pivot;
-    nodes_[static_cast<std::size_t>(pivot)].left = transfer;
+    const int transfer = nodes_[promoted].right;
+    nodes_[promoted].right = pivot;
+    nodes_[pivot].left = transfer;
     if (parent == NONE) {
         root_ = promoted;
-    } else if (nodes_[static_cast<std::size_t>(parent)].left == pivot) {
-        nodes_[static_cast<std::size_t>(parent)].left = promoted;
+    } else if (nodes_[parent].left == pivot) {
+        nodes_[parent].left = promoted;
     } else {
-        nodes_[static_cast<std::size_t>(parent)].right = promoted;
+        nodes_[parent].right = promoted;
     }
     updateHeights();
     return true;
@@ -162,20 +160,19 @@ int AvlTree::findParent(int child) const {
     if (child == root_ || root_ == NONE) {
         return NONE;
     }
-    std::vector<int> pending(1, root_);
+    Vec<int> pending;
+    pending.push(root_);
     while (!pending.empty()) {
-        const int current = pending.back();
-        pending.pop_back();
-        const AvlNode& currentNode =
-            nodes_[static_cast<std::size_t>(current)];
+        const int current = pending.pop();
+        const AvlNode& currentNode = nodes_[current];
         if (currentNode.left == child || currentNode.right == child) {
             return current;
         }
         if (currentNode.left != NONE) {
-            pending.push_back(currentNode.left);
+            pending.push(currentNode.left);
         }
         if (currentNode.right != NONE) {
-            pending.push_back(currentNode.right);
+            pending.push(currentNode.right);
         }
     }
     return NONE;
@@ -185,9 +182,10 @@ int AvlTree::subtreeHeight(int index) {
     if (index == NONE) {
         return 0;
     }
-    AvlNode& current = nodes_[static_cast<std::size_t>(index)];
-    current.height = 1 + std::max(subtreeHeight(current.left),
-                                  subtreeHeight(current.right));
+    AvlNode& current = nodes_[index];
+    const int leftHeight = subtreeHeight(current.left);
+    const int rightHeight = subtreeHeight(current.right);
+    current.height = 1 + (leftHeight > rightHeight ? leftHeight : rightHeight);
     return current.height;
 }
 
@@ -199,7 +197,7 @@ bool AvlTree::checkBalanced(int index) const {
     if (index == NONE) {
         return true;
     }
-    const AvlNode& current = nodes_[static_cast<std::size_t>(index)];
+    const AvlNode& current = nodes_[index];
     return std::abs(balanceFactor(index)) <= 1 &&
         checkBalanced(current.left) && checkBalanced(current.right);
 }

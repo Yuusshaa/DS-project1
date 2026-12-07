@@ -2,6 +2,7 @@
 
 #include "../core/animation.h"
 #include "../core/avltree.h"
+#include "../core/dynarray.h"
 #include "../core/levelmanager.h"
 #include "../core/progress.h"
 
@@ -11,7 +12,6 @@
 #include "UiKit.h"
 
 #include <string>
-#include <vector>
 
 class GameApp {
 public:
@@ -30,8 +30,8 @@ private:
     };
 
     struct SandboxSnapshot {
-        std::vector<int> heap;
-        std::vector<int> sorted;
+        Vec<int> heap;
+        Vec<int> sorted;
         int operations;
     };
 
@@ -57,6 +57,8 @@ private:
     bool runStarted_;
     bool completionRecorded_;
     bool screenshotRequested_;
+    bool debugUi_;
+    bool screenshotFailed_;
     bool shouldClose_;
     float completionElapsed_;
     float menuTime_;
@@ -67,7 +69,10 @@ private:
     bool menuGridEnabled_;
     bool menuGlowEnabled_;
     float missionElapsed_;
-    std::vector<SurvivalNode> survivalNodes_;
+    std::string windowScreenshotPath_;
+    int windowScreenshotWidth_;
+    int windowScreenshotHeight_;
+    Vec<SurvivalNode> survivalNodes_;
     int survivalRoot_;
     int survivalCursor_;
     int survivalDirection_;
@@ -82,20 +87,20 @@ private:
     bool survivalPaused_;
     std::string survivalMessage_;
     AvlTree avlTree_;
-    std::vector<int> avlSequence_;
-    std::size_t avlNextValue_;
+    Vec<int> avlSequence_;
+    int avlNextValue_;
     int avlPendingPivot_;
-    AvlRotation avlPendingRotation_;
+    int avlPendingRotation_;
     int avlRotationStage_;
     int avlLastInserted_;
     int avlOperations_;
     std::string avlDataInput_;
     std::string avlMessage_;
     bool avlDataFocused_;
-    std::vector<int> sandboxHeap_;
-    std::vector<int> sandboxSorted_;
-    std::vector<SandboxSnapshot> sandboxUndo_;
-    std::vector<SandboxSnapshot> sandboxRedo_;
+    Vec<int> sandboxHeap_;
+    Vec<int> sandboxSorted_;
+    Vec<SandboxSnapshot> sandboxUndo_;
+    Vec<SandboxSnapshot> sandboxRedo_;
     std::string sandboxDataInput_;
     std::string sandboxValueInput_;
     std::string sandboxMessage_;
@@ -163,8 +168,9 @@ private:
     void sandboxUndoAction(bool redo);
     void sandboxSaveUndo();
     void sandboxReset();
-    bool parseSandboxValues(std::vector<int>& values, std::string& error) const;
+    bool parseSandboxValues(Vec<int>& values, std::string& error) const;
     void drawSandboxTreeNode(int index, Rectangle panel) const;
+    bool hasEnabledContextKey(int key) const;
     void handleContextKey();
     Rectangle contextualButtonRect(int index) const;
     void saveScreenshot();

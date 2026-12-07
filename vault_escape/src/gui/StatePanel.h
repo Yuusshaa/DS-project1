@@ -20,6 +20,4 @@ private:
                          float width) const;
     float drawChipsBlock(const PanelBlock& block, float x, float y,
                          float width) const;
-    float drawLogBlock(const PanelBlock& block, float x, float y,
-                       float width) const;
 };

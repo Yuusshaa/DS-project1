@@ -1,14 +1,12 @@
 #pragma once
 
-#include <vector>
+#include "dynarray.h"
 
-enum class AvlRotation {
-    None,
-    LL,
-    RR,
-    LR,
-    RL
-};
+const int AVL_ROTATION_NONE = 0;
+const int AVL_ROTATION_LL = 1;
+const int AVL_ROTATION_RR = 2;
+const int AVL_ROTATION_LR = 3;
+const int AVL_ROTATION_RL = 4;
 
 struct AvlNode {
     int value;
@@ -28,13 +26,13 @@ public:
     const AvlNode& node(int index) const;
     int balanceFactor(int index) const;
     int firstUnbalancedAncestor(int insertedValue) const;
-    AvlRotation rotationFor(int pivot, int insertedValue) const;
+    int rotationFor(int pivot, int insertedValue) const;
     bool rotateLeft(int pivot);
     bool rotateRight(int pivot);
     bool isBalanced() const;
 
 private:
-    std::vector<AvlNode> nodes_;
+    Vec<AvlNode> nodes_;
     int root_;
 
     int findParent(int child) const;

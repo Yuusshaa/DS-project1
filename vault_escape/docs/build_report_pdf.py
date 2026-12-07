@@ -199,6 +199,13 @@ def page_one(pdf):
     y = heading(pdf, "1. Overview and gameplay", CONTENT_TOP)
     y = paragraph(
         pdf,
+        "<b>Prepared by:</b> Yusha (i252620) and Hussain (i252067)",
+        LEFT,
+        y,
+        RIGHT - LEFT,
+    )
+    y = paragraph(
+        pdf,
         "Vault Heist is a C++17 learning game for Design and Analysis of "
         "Algorithms. Ten missions across five acts turn graph algorithms into "
         "player decisions: inspect a representation, choose a traversal step, "
@@ -380,7 +387,7 @@ def page_five(pdf):
     y = paragraph(
         pdf,
         "<b>Recorded result:</b> the checked-in docs/TEST_REPORT.md summarizes "
-        "<b>13 suites, 982 passed, 0 failed</b>. The table totals are copied "
+        "<b>14 suites, 1,040 passed, 0 failed</b>. The table totals are copied "
         "from that report.",
         LEFT,
         y,
@@ -388,11 +395,11 @@ def page_five(pdf):
     )
     suite_rows = [
         ["Suite", "Passed", "Suite", "Passed", "Suite", "Passed"],
-        ["bots", "250", "campaign-a", "42", "containers", "173"],
-        ["cuts", "19", "flow", "31", "levels", "127"],
-        ["mst", "45", "order", "54", "paths", "47"],
-        ["random", "6", "score", "49", "traversal", "59"],
-        ["validator", "80", "TOTAL", "982", "Failed", "0"],
+        ["avl", "58", "bots", "250", "campaign-a", "42"],
+        ["containers", "173", "cuts", "19", "flow", "31"],
+        ["levels", "127", "mst", "45", "order", "54"],
+        ["paths", "47", "random", "6", "score", "49"],
+        ["traversal", "59", "validator", "80", "TOTAL", "1,040"],
     ]
     suite_table = Table(
         [[Paragraph(escape(value), CELL_HEAD if r == 0 else CELL) for value in row]
@@ -525,7 +532,7 @@ def main():
         )
     pdf = canvas.Canvas(str(OUTPUT), pagesize=(PAGE_W, PAGE_H), pageCompression=1)
     pdf.setTitle("Vault Heist: The Escape Network - Project Report")
-    pdf.setAuthor("Vault Heist project")
+    pdf.setAuthor("Yusha (i252620); Hussain (i252067)")
     page_one(pdf)
     page_two(pdf)
     page_three(pdf)

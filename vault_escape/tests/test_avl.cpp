@@ -7,7 +7,7 @@
 namespace {
 
 void checkRotation(TestKit& test, std::initializer_list<int> values,
-                   AvlRotation expectedRotation, int expectedRoot) {
+                   int expectedRotation, int expectedRoot) {
     AvlTree tree;
     int inserted = 0;
     for (std::initializer_list<int>::const_iterator it = values.begin();
@@ -24,15 +24,15 @@ void checkRotation(TestKit& test, std::initializer_list<int> values,
     test.check("classify rotation", tree.rotationFor(pivot, inserted) ==
                expectedRotation);
 
-    if (expectedRotation == AvlRotation::LL) {
+    if (expectedRotation == AVL_ROTATION_LL) {
         test.check("apply LL rotation", tree.rotateRight(pivot));
-    } else if (expectedRotation == AvlRotation::RR) {
+    } else if (expectedRotation == AVL_ROTATION_RR) {
         test.check("apply RR rotation", tree.rotateLeft(pivot));
-    } else if (expectedRotation == AvlRotation::LR) {
+    } else if (expectedRotation == AVL_ROTATION_LR) {
         test.check("apply LR child rotation",
                    tree.rotateLeft(tree.node(pivot).left));
         test.check("apply LR root rotation", tree.rotateRight(pivot));
-    } else if (expectedRotation == AvlRotation::RL) {
+    } else if (expectedRotation == AVL_ROTATION_RL) {
         test.check("apply RL child rotation",
                    tree.rotateRight(tree.node(pivot).right));
         test.check("apply RL root rotation", tree.rotateLeft(pivot));
@@ -58,10 +58,10 @@ int main(int argc, char** argv) {
     test.check("duplicate insert rejected", !duplicate.insert(40));
     test.checkEqInt("duplicate keeps one node", 1, duplicate.size());
 
-    checkRotation(test, {30, 20, 10}, AvlRotation::LL, 20);
-    checkRotation(test, {10, 20, 30}, AvlRotation::RR, 20);
-    checkRotation(test, {30, 10, 20}, AvlRotation::LR, 20);
-    checkRotation(test, {10, 30, 20}, AvlRotation::RL, 20);
+    checkRotation(test, {30, 20, 10}, AVL_ROTATION_LL, 20);
+    checkRotation(test, {10, 20, 30}, AVL_ROTATION_RR, 20);
+    checkRotation(test, {30, 10, 20}, AVL_ROTATION_LR, 20);
+    checkRotation(test, {10, 30, 20}, AVL_ROTATION_RL, 20);
 
     AvlTree subtree;
     const int subtreeValues[] = {50, 30, 70, 20, 40, 10, 25, 60, 80, 90};

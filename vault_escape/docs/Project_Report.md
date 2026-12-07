@@ -1,5 +1,7 @@
 # Vault Heist: The Escape Network - Project Report
 
+**Prepared by:** Yusha (i252620) and Hussain (i252067)
+
 ## 1. Overview and gameplay
 
 Vault Heist is a C++17 teaching game in which a player solves graph problems
@@ -83,11 +85,10 @@ representations lesson are also implemented as mission support routines.
 
 ## 5. Testing and validation
 
-`docs/TEST_REPORT.md` records 13 suites: **982 checks passed and 0 failed**.
-The suite totals are bots 250, campaign-a 42, containers 173, cuts 19, flow
-31, levels 127, MST 45, order 54, paths 47, random 6, score 49, traversal 59,
-and validator 80. These totals come from the available compiled test binaries
-run for this delivery; regenerate the report with `make report` after running
+`docs/TEST_REPORT.md` records 14 suites: **1,040 checks passed and 0 failed**.
+The suite totals are AVL 58, bots 250, campaign-a 42, containers 173, cuts 19,
+flow 31, levels 127, MST 45, order 54, paths 47, random 6, score 49, traversal
+59, and validator 80. Regenerate the report with `make report` after running
 the current test binaries.
 
 The validator independently checks traversal visitation and parent links,

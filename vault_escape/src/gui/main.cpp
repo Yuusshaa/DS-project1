@@ -7,6 +7,7 @@
 #include <stdexcept>
 
 int main(int argc, char** argv) {
+    SetConfigFlags(FLAG_WINDOW_RESIZABLE);
     InitWindow(1280, 800, "Vault Heist: The Escape Network");
     if (!IsWindowReady()) {
         std::fprintf(stderr, "Unable to initialize the Raylib window.\n");
